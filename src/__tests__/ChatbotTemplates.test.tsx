@@ -1,0 +1,75 @@
+// @vitest-environment happy-dom
+/**
+ * @fileoverview Chatbot admin templates
+ * @description With @donotdev/ai the templates render its admin components with their props
+ * under a translated title; without it (the bundler's empty module) the disabled-feature notice.
+ */
+
+import { render, screen } from '@testing-library/react';
+import { createElement } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@donotdev/core', () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
+}));
+vi.mock('@donotdev/components', () => {
+  const Section = (p: { title?: string; children?: unknown }) =>
+    createElement('section', null, createElement('h2', null, p.title), p.children as never);
+  const pass = (p: { children?: unknown }) => createElement('div', null, p.children as never);
+  return { Section, Stack: pass, Text: pass, Spinner: () => null };
+});
+vi.mock('@donotdev/ui', () => ({
+  FeatureDisabled: (p: { featureName: string }) =>
+    createElement('p', null, `disabled:${p.featureName}`),
+}));
+
+describe('chatbot templates', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.doUnmock('@donotdev/ai/chatbot/admin');
+    vi.doUnmock('@donotdev/ai/chatbot/editor');
+  });
+
+  it('render the admin components with their props', async () => {
+    vi.doMock('@donotdev/ai/chatbot/admin', () => ({
+      ChatConversations: (p: { userLabel?: (id: string) => string }) =>
+        createElement('p', null, `conversations:${p.userLabel?.('u1') ?? ''}`),
+      ChatStats: (p: { summary?: { fallbackNodeId?: string } }) =>
+        createElement('p', null, `stats:${p.summary?.fallbackNodeId ?? ''}`),
+    }));
+    vi.doMock('@donotdev/ai/chatbot/editor', () => ({
+      ChatTreeEditor: (p: { languages?: string[] }) =>
+        createElement('p', null, `editor:${p.languages?.join(',') ?? ''}`),
+    }));
+    const { ChatbotConversationsTemplate, ChatbotEditorTemplate, ChatbotStatsTemplate } =
+      await import('../chatbot');
+    render(
+      createElement('div', null,
+        createElement(ChatbotConversationsTemplate, { userLabel: (id: string) => `mail-${id}` }),
+        createElement(ChatbotStatsTemplate, { summary: { fallbackNodeId: 'sorry' } }),
+        createElement(ChatbotEditorTemplate, { languages: ['fr', 'en'] })
+      )
+    );
+    expect(screen.getByText('conversations:mail-u1')).toBeTruthy();
+    expect(screen.getByText('stats:sorry')).toBeTruthy();
+    expect(screen.getByText('chatbotAdmin.pages.conversations')).toBeTruthy();
+    expect(await screen.findByText('editor:fr,en')).toBeTruthy();
+  });
+
+  it('without @donotdev/ai: the disabled-feature notice', async () => {
+    vi.doMock('@donotdev/ai/chatbot/admin', () => ({
+      ChatConversations: undefined,
+      ChatStats: undefined,
+    }));
+    const { ChatbotConversationsTemplate, ChatbotEditorTemplate, ChatbotStatsTemplate } =
+      await import('../chatbot');
+    render(
+      createElement('div', null,
+        createElement(ChatbotConversationsTemplate),
+        createElement(ChatbotStatsTemplate),
+        createElement(ChatbotEditorTemplate)
+      )
+    );
+    expect(screen.getAllByText('disabled:chatbotAdmin.unavailable.feature')).toHaveLength(3);
+  });
+});

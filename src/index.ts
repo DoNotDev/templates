@@ -20,6 +20,7 @@ export * from './AdminLandingTemplate';
 export * from './ProfileTemplate';
 export * from './SettingsTemplate';
 export * from './billing';
+export * from './chatbot';
 export * from './crud';
 export * from './legal';
 export * from './components/MarkdownViewer';

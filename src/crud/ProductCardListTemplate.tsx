@@ -218,7 +218,7 @@ export function ProductCardListTemplate({
     data: listData,
     loading,
     error: fetchError,
-  } = useCrudCardList(entity, { staleTime });
+  } = useCrudCardList(entity, { staleTime, barSort: false });
   const rawData = listData?.items || [];
 
   // Favorites - always enabled, no props needed
@@ -337,6 +337,7 @@ export function ProductCardListTemplate({
               entity={entity}
               data={rawData}
               fieldsToFilter={getListCardFieldNames(entity)}
+              hideSort // this template renders the raw rows, no sort applies
             />
           </Stack>
         </Section>

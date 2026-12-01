@@ -17,6 +17,11 @@
  * pass explicit `contextField` / `messageField` / `consentField` / `customerFields`
  * when your entities use different keys.
  *
+ * **Copy (inquiry entity namespace):** `submit` (button), `submitting` (button while
+ * sending), `submitError` (send failed), `success.title`, `success.message`,
+ * `message.placeholder.context` (`{{name}}`), `message.placeholder.withDetails`
+ * (`{{details}}`). Flat keys: `submit` is a string, so it cannot also hold sub-keys.
+ *
  * @see {@link https://donotdev.com/docs/templates} for customization guide
  *
  * @version 0.1.0
@@ -24,17 +29,12 @@
  * @author AMBROISE PARK Consulting
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactElement, FormEvent } from 'react';
 
 import { Stack, Button, Card, Alert, Text } from '@donotdev/components';
-import {
-  useTranslation,
-  generateUUID,
-  createSchemas,
-  useBreakpoint,
-} from '@donotdev/core';
-import type { AnyEntity, BulkAcrossBatch, FormValues } from '@donotdev/core';
+import { useTranslation, useBreakpoint } from '@donotdev/core';
+import type { AnyEntity, FormValues } from '@donotdev/core';
 import type { InferEntityData } from '@donotdev/crud';
 
 import { asPartialCreateInput } from './asPartialEntityData';
@@ -115,7 +115,10 @@ export function InquiryFormTemplate<
 
   if (!isCrudModuleAvailable) return null;
 
-  const { bulkAcross } = useCrud(customerEntity);
+  const { add: addCustomer } = useCrud(customerEntity);
+  const { add: addInquiry } = useCrud(inquiryEntity);
+  /** The customer a refused submit already created: the retry links to it, never creates it again. */
+  const createdCustomerId = useRef<string | null>(null);
   const isMobile = useBreakpoint('isMobile');
 
   const { t: customerT } = useTranslation(
@@ -177,9 +180,6 @@ export function InquiryFormTemplate<
   >('idle');
   const [errorMessage, setErrorMessage] = useState('');
 
-  const customerSchemas = createSchemas(customerEntity);
-  const inquirySchemas = createSchemas(inquiryEntity);
-
   // Each form's handleSubmit output: the fields it writes on create (no id)
   const handleSubmit = async (
     customerData: FormValues<CE, 'create'>,
@@ -189,9 +189,6 @@ export function InquiryFormTemplate<
     setErrorMessage('');
 
     try {
-      // Pre-mint customer ID so the inquiry can reference it in the same batch.
-      const customerId = generateUUID();
-
       const inquiryValues: Readonly<Record<string, unknown>> = inquiryData;
       const messageValue = inquiryValues[messageField as string];
       const inquiryMessage =
@@ -202,43 +199,21 @@ export function InquiryFormTemplate<
         defaultMessage ||
         inquiryT('message.default', 'General inquiry');
 
-      const batches: BulkAcrossBatch[] = [
-        {
-          collection: customerEntity.collection,
-          inserts: [
-            // A prospect: a draft like the inquiry. `status` is editable by admins
-            // only, so the guest form does not write it.
-            {
-              id: customerId,
-              ...customerData,
-              status: 'draft',
-            },
-          ],
-          schemas: {
-            create: customerSchemas.create,
-            draft: customerSchemas.draft,
-          },
-        },
-        {
-          collection: inquiryEntity.collection,
-          inserts: [
-            {
-              customerId,
-              [contextField as string]: contextId || undefined,
-              [messageField as string]: finalMessage,
-              date: new Date().toISOString(),
-              status: 'draft',
-            },
-          ],
-          schemas: {
-            create: inquirySchemas.create,
-            draft: inquirySchemas.draft,
-          },
-          dependsOn: [customerEntity.collection],
-        },
-      ];
-
-      await bulkAcross(batches);
+      // The customer first (the server assigns its id), then the inquiry linked to it.
+      // A prospect: a draft like the inquiry. `status` is editable by admins only,
+      // so the guest form does not write it.
+      const customerId =
+        createdCustomerId.current ??
+        (await addCustomer({ ...customerData, status: 'draft' } as Parameters<typeof addCustomer>[0]));
+      createdCustomerId.current = customerId;
+      await addInquiry({
+        customerId,
+        [contextField as string]: contextId || undefined,
+        [messageField as string]: finalMessage,
+        date: new Date().toISOString(),
+        status: 'draft',
+      } as unknown as Parameters<typeof addInquiry>[0]);
+      createdCustomerId.current = null;
 
       setStatus('success');
       customerForm.reset();
@@ -249,7 +224,7 @@ export function InquiryFormTemplate<
       const error = err instanceof Error ? err : new Error(String(err));
       setErrorMessage(
         inquiryT(
-          'submit.error',
+          'submitError',
           'We could not send your inquiry right now. Please try again.'
         )
       );
@@ -401,7 +376,7 @@ export function InquiryFormTemplate<
           style={{ width: '100%' }}
         >
           {status === 'loading'
-            ? inquiryT('submit.sending', 'Sending...')
+            ? inquiryT('submitting', 'Sending...')
             : inquiryT('submit', 'Send Inquiry')}
         </Button>
       </Stack>
