@@ -26,3 +26,9 @@ export const isChatbotModuleAvailable =
 // --- Components ---
 export const ChatConversations = chatbotAdminModule?.ChatConversations;
 export const ChatStats = chatbotAdminModule?.ChatStats;
+export const ChatKnowledge = chatbotAdminModule?.ChatKnowledge;
+export const ChatPeriodPicker = chatbotAdminModule?.ChatPeriodPicker;
+
+// --- Constants ---
+export const CHAT_ADMIN_PERIOD_DAYS = chatbotAdminModule?.CHAT_ADMIN_PERIOD_DAYS;
+export const CHAT_CONVERSATION_QUERY = chatbotAdminModule?.CHAT_CONVERSATION_QUERY;

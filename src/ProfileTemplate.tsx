@@ -3,7 +3,7 @@
 
 /**
  * @fileoverview Profile Template Component
- * @description Account page: a header (avatar, title, status badge, sign-out), an
+ * @description Account page: a header (avatar, title, status badge), an
  * optional status message, sections as cards (summary of values with a "Modifier"
  * action that edits the section in place, its own save and inline confirmation), app
  * sections, and the delete-account danger zone at the bottom. Uses only public
@@ -15,7 +15,7 @@
  */
 
 import { CreditCard, Lock, LogOut, Trash2, User } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 
 import {
@@ -28,6 +28,8 @@ import {
   Card,
   DescriptionList,
   Grid,
+  GridArea,
+  Icon,
   PageTitle,
   renderCardHeader,
   Section,
@@ -35,10 +37,24 @@ import {
   Text,
   VisuallyHidden,
 } from '@donotdev/components';
-import type { CardProps, DescriptionItem } from '@donotdev/components';
-import { evaluateFieldConditions, useTranslation } from '@donotdev/core';
+import type {
+  CardProps,
+  DescriptionItem,
+  ResponsiveTemplate,
+} from '@donotdev/components';
+import {
+  describeEntity,
+  evaluateFieldConditions,
+  isEmptyFieldValue,
+  useTranslation,
+} from '@donotdev/core';
 import type { AnyEntity, EntityFormRendererProps } from '@donotdev/core';
-import { EntityFormRenderer, PageContainer, useNavigate } from '@donotdev/ui';
+import {
+  EntityFormRenderer,
+  PageContainer,
+  useAuthSafe,
+  useNavigate,
+} from '@donotdev/ui';
 
 import {
   isAuthModuleAvailable,
@@ -57,33 +73,80 @@ import {
 const HOME_PATH = '/';
 
 /**
- * A section row (phone, tablet, laptop, desktop): its title and help line above its card(s)
- * below laptop width; from laptop width the title column at the start, the card(s) to the
- * content edge (Stripe / Vercel settings).
+ * The page's grid from laptop width: three equal columns. The status tiles take one each;
+ * a section's heading takes the first, its card(s) the other two, so a card's edge lines up
+ * with the second tile (owner 2026-12-01: two unrelated grids, the card edge aligned with
+ * nothing).
  */
-const SECTION_ROW_COLS: [string, string, string, string] = [
+const PAGE_COLS = 'repeat(3, minmax(0, 1fr))';
+
+/**
+ * A section row (phone, tablet, laptop, desktop): its heading and help line above its card(s)
+ * below laptop width; from laptop width the heading in the page grid's first column, the
+ * card(s) across the other two (Stripe / Vercel settings).
+ */
+const SECTION_ROW_COLS: ResponsiveTemplate = [
   'minmax(0, 1fr)',
   'minmax(0, 1fr)',
-  'minmax(14rem, 18.75rem) minmax(0, 1fr)',
-  'minmax(14rem, 18.75rem) minmax(0, 1fr)',
+  PAGE_COLS,
+  PAGE_COLS,
 ];
+const SECTION_ROW_AREAS: ResponsiveTemplate = [
+  '"head" "body"',
+  '"head" "body"',
+  '"head body body"',
+  '"head body body"',
+];
+
+/** A label-less card's summary with "Modifier" at the end of its first line. */
+const SUMMARY_WITH_ACTION_COLS = 'minmax(0, 1fr) auto';
 
 /** Cards of one section (`group`): side by side while each keeps 18rem, else stacked. */
 const SECTION_CARDS_COLS = 'repeat(auto-fit, minmax(min(100%, 18rem), 1fr))';
 
-/** Status tiles: side by side while each keeps 16rem, else stacked. */
-const STATUS_COLS = 'repeat(auto-fit, minmax(min(100%, 16rem), 1fr))';
+/** Status tiles: side by side while each keeps 16rem, else stacked; the page grid from laptop width. */
+const STATUS_AUTO_COLS = 'repeat(auto-fit, minmax(min(100%, 16rem), 1fr))';
+const STATUS_COLS: ResponsiveTemplate = [
+  STATUS_AUTO_COLS,
+  STATUS_AUTO_COLS,
+  PAGE_COLS,
+  PAGE_COLS,
+];
 
-/** Sections are separated by a hairline under each one (the danger zone, last, has none). */
-const sectionRowStyle = {
-  paddingBlockEnd: 'var(--gap-lg)',
-  borderBlockEnd: 'var(--border-hairline) solid var(--border)',
-} as const;
+/**
+ * Account cards and tiles are flat (owner 2026-12-01: the surface glow, a grey
+ * top-left → bottom-right gradient, and the medium drop shadow looked dated and muddy): the
+ * theme's `--card` (`data-glow="blank"`, the framework's flat surface) and the surface's
+ * hairline border, no shadow (`data-shadow="none"`).
+ */
+const FLAT_CARD = { 'data-glow': 'blank', 'data-shadow': 'none' } as const;
 
 /** The danger zone's card: a destructive-tinted outline, apart from routine sections. */
 const dangerCardStyle = {
   borderColor: 'color-mix(in oklab, var(--destructive) 35%, var(--border))',
 } as const;
+
+/** Opens the editor of the {@link ProfileCard} around it (absent: a read-only card). */
+const ProfileCardEditContext = createContext<(() => void) | null>(null);
+
+/**
+ * "Ajouter" in place of an empty value the viewer may edit: opens the card's editor, like
+ * "Modifier" (a dash said nothing could be done; owner 2026-12-01, /compte). Its accessible
+ * name includes the field label.
+ */
+function ProfileAddValue({ name }: { name: string }) {
+  const { t } = useTranslation('dndev');
+  const startEdit = useContext(ProfileCardEditContext);
+  if (!startEdit) {
+    throw new Error('ProfileAddValue: outside an editable ProfileCard.');
+  }
+  return (
+    <Button variant={BUTTON_VARIANT.LINK} onClick={startEdit}>
+      {t('templates.profile.add')}
+      <VisuallyHidden> {name}</VisuallyHidden>
+    </Button>
+  );
+}
 
 /** What a section's editor calls when it is done. */
 export interface ProfileSectionEditControls {
@@ -114,7 +177,8 @@ export interface ProfileCardProps {
 
 /**
  * One account card: a header row (its `label`, and with `edit` a quiet "Modifier" link at
- * the end), the summary, and the in-place editor. One change action per card, each with
+ * the end; without a `label`, no header row: "Modifier" at the end of the summary's first
+ * line), the summary, and the in-place editor. One change action per card, each with
  * its own save (GOV.UK summary list); focus returns to "Modifier" when the editor closes.
  * Several cards side by side form one section ({@link ProfileSection} `group`), e.g. the
  * billing and delivery addresses.
@@ -159,34 +223,38 @@ export function ProfileCard({
       setSaved(true);
     },
   };
+  const startEdit = () => {
+    setSaved(false);
+    setEditing(true);
+  };
 
-  const header = (label || (edit && !editing)) && (
+  const editAction = edit && !editing && (
+    <Button ref={editButton} variant={BUTTON_VARIANT.LINK} onClick={startEdit}>
+      {t('templates.profile.edit')}
+      {(label ?? editName) && <VisuallyHidden> {label ?? editName}</VisuallyHidden>}
+    </Button>
+  );
+
+  // With a label: a header row, the label then "Modifier" at the end. Without one, no row of
+  // its own: "Modifier" sits at the end of the summary's first line (an empty header row left
+  // a blank band above the first value, owner 2026-12-01).
+  const header = label && (
     <Stack direction="row" align="center" justify="between" gap="medium">
-      {label ? (
-        <Text as="h3" level="body" weight="semibold">
-          {label}
-        </Text>
-      ) : (
-        <span />
-      )}
-      {edit && !editing && (
-        <Button
-          ref={editButton}
-          variant={BUTTON_VARIANT.LINK}
-          onClick={() => {
-            setSaved(false);
-            setEditing(true);
-          }}
-        >
-          {t('templates.profile.edit')}
-          {(label ?? editName) && <VisuallyHidden> {label ?? editName}</VisuallyHidden>}
-        </Button>
-      )}
+      <Text as="h3" level="body" weight="semibold">
+        {label}
+      </Text>
+      {editAction}
     </Stack>
+  );
+  const summary = (
+    <ProfileCardEditContext.Provider value={edit ? startEdit : null}>
+      {children}
+    </ProfileCardEditContext.Provider>
   );
 
   return (
     <Card
+      {...FLAT_CARD}
       style={tone === 'danger' ? dangerCardStyle : undefined}
       content={
         <Stack gap="medium">
@@ -197,7 +265,16 @@ export function ProfileCard({
               description={t('templates.profile.saved')}
             />
           )}
-          {edit && editing ? edit(controls) : children}
+          {edit && editing ? (
+            edit(controls)
+          ) : editAction && !label ? (
+            <Grid cols={SUMMARY_WITH_ACTION_COLS} gap="medium" align="start">
+              <Stack gap="medium">{summary}</Stack>
+              {editAction}
+            </Grid>
+          ) : (
+            summary
+          )}
         </Stack>
       }
     />
@@ -224,15 +301,18 @@ export interface ProfileSectionProps {
   label?: string;
   /** In-place editor of the section's card (without `group`), see {@link ProfileCardProps.edit} */
   edit?: ProfileCardProps['edit'];
-  /** `danger`: destructive heading and card outline, no hairline under (the last section). @default 'default' */
+  /** `danger`: destructive heading and card outline (the delete-account section). @default 'default' */
   tone?: 'default' | 'danger';
 }
 
 /**
- * One account section, a settings row: at the start its heading, icon and one help line;
- * then its card (or cards, `group`) up to the content edge. Below laptop width the heading
- * sits above the card. A hairline closes each section. Used by {@link ProfileTemplate} for
- * its own sections; apps add theirs as its children.
+ * One account section, a settings row on the page grid: its heading (an `h2` element at the
+ * h4 size, one step under the page title), icon and one help line
+ * in the first of three columns, its card (or cards, `group`) across the other two, the
+ * card's edge under the second status tile. Below laptop width the heading sits above the
+ * card. Sections are spaced by the page's gap, no rule between them (the cards' borders and
+ * row hairlines are lines enough). Used by {@link ProfileTemplate} for its own sections;
+ * apps add theirs as its children.
  *
  * @example
  * ```tsx
@@ -257,37 +337,42 @@ export function ProfileSection({
 }: ProfileSectionProps) {
   const danger = tone === 'danger';
   return (
-    <Grid
-      cols={SECTION_ROW_COLS}
-      gap="medium"
-      align="start"
-      style={danger ? undefined : sectionRowStyle}
-    >
-      <Stack gap="tight">
-        {danger ? (
-          // The other sections' heading size (renderCardHeader: h3 level), in the destructive colour
-          <Text as="h2" level="h3" variant="destructive">
-            {title}
-          </Text>
+    <Grid cols={SECTION_ROW_COLS} areas={SECTION_ROW_AREAS} gap="medium" align="start">
+      <GridArea name="head" overflow="visible">
+        <Stack gap="tight">
+          {/* One step under the page title (PageTitle h2 size): the h4 size, semibold. At the
+              h3 size (renderCardHeader) the sections out-sized the title (owner 2026-12-01).
+              The danger zone: the same size in the destructive colour, no icon. */}
+          <Stack direction="row" align="center" gap="tight">
+            {icon && !danger && <Icon icon={icon} ariaHidden />}
+            <Text
+              as="h2"
+              level="h4"
+              weight="semibold"
+              variant={danger ? 'destructive' : undefined}
+            >
+              {title}
+            </Text>
+          </Stack>
+          {description && (
+            <Text variant="muted" level="small">
+              {description}
+            </Text>
+          )}
+        </Stack>
+      </GridArea>
+      <GridArea name="body" overflow="visible">
+        {group ? (
+          // Stretched: cards side by side share one height (billing and delivery addresses)
+          <Grid cols={SECTION_CARDS_COLS} gap="medium" align="stretch">
+            {children}
+          </Grid>
         ) : (
-          renderCardHeader(icon, title, undefined, 'h2')
+          <ProfileCard label={label} edit={edit} editName={title} tone={tone}>
+            {children}
+          </ProfileCard>
         )}
-        {description && (
-          <Text variant="muted" level="small">
-            {description}
-          </Text>
-        )}
-      </Stack>
-      {group ? (
-        // Stretched: cards side by side share one height (billing and delivery addresses)
-        <Grid cols={SECTION_CARDS_COLS} gap="medium" align="stretch">
-          {children}
-        </Grid>
-      ) : (
-        <ProfileCard label={label} edit={edit} editName={title} tone={tone}>
-          {children}
-        </ProfileCard>
-      )}
+      </GridArea>
     </Grid>
   );
 }
@@ -300,8 +385,9 @@ export interface ProfileEntityCardProps<E extends AnyEntity> {
   record: NonNullable<EntityFormRendererProps<E, 'edit'>['defaultValues']>;
   /**
    * The card's fields, in order: summarised (the ones their `conditions` show for the
-   * record), and edited (the ones the viewer may edit; read-only ones show as
-   * "Label : value"; technical and generated ones only in the summary)
+   * record; an empty one the viewer may edit as an "Ajouter" link opening the editor, an
+   * empty read-only one as "—"), and edited (the ones the viewer may edit; read-only ones
+   * show as "Label : value"; technical and generated ones only in the summary)
    */
   fields: readonly (keyof E['fields'] & string)[];
   /** Card heading (e.g. "Facturation") */
@@ -326,8 +412,9 @@ export interface ProfileEntityCardProps<E extends AnyEntity> {
 
 /**
  * Account card for some fields of one entity record: the summary of their values (settings
- * rows: label column, value beside it, empty as "—", fields hidden by their `conditions`
- * left out) and "Modifier" editing those fields in place (`EntityFormRenderer` with
+ * rows: label column, value beside it, fields hidden by their `conditions` left out; an
+ * empty value the viewer may edit (`editableFor` the viewer's role, as the form) is an
+ * "Ajouter" link opening the editor, an empty read-only one "—") and "Modifier" editing those fields in place (`EntityFormRenderer` with
  * `fields`, its own save, errors and confirmation inline). Several cards of one record each
  * get their own form (`formId`). Put several in a {@link ProfileSection} `group`; for a
  * section of one card use {@link ProfileEntitySection}.
@@ -351,6 +438,9 @@ export function ProfileEntityCard<E extends AnyEntity>({
   if (!isCrudModuleAvailable) return null;
 
   const { t } = useTranslation([entity.namespace, 'crud', 'dndev']);
+  // The form's role (EntityFormRenderer): an empty value it edits gets "Ajouter"
+  const viewerRole = useAuthSafe('userRole');
+  const descriptor = describeEntity(entity);
   // why: on edit, defaultValues is the stored row; read as a plain record for the summary
   const values = record as Record<string, unknown>;
 
@@ -362,13 +452,23 @@ export function ProfileEntityCard<E extends AnyEntity>({
     ) {
       return [];
     }
+    const label = translateFieldLabel(name, config, t);
+    // A `displayValue` resolver shows something even for an empty value (formatValue)
+    const addable =
+      !config.options?.displayValue &&
+      isEmptyFieldValue(values[name]) &&
+      descriptor.fields[name]!.editableFor(viewerRole, 'edit');
     return [
       {
-        label: translateFieldLabel(name, config, t),
-        value: formatValue(values[name], config, t, {
-          asString: true,
-          item: values,
-        }),
+        label,
+        value: addable ? (
+          <ProfileAddValue name={label} />
+        ) : (
+          formatValue(values[name], config, t, {
+            asString: true,
+            item: values,
+          })
+        ),
       },
     ];
   });
@@ -403,9 +503,12 @@ export function ProfileEntityCard<E extends AnyEntity>({
   );
 }
 
-/** Props of {@link ProfileEntitySection}. */
+/**
+ * Props of {@link ProfileEntitySection}: the card's, without `label` (the section title is
+ * the one heading) and `editName` (the section title names "Modifier").
+ */
 export interface ProfileEntitySectionProps<E extends AnyEntity>
-  extends Omit<ProfileEntityCardProps<E>, 'editName'> {
+  extends Omit<ProfileEntityCardProps<E>, 'editName' | 'label'> {
   /** Section heading */
   title: string;
   /** Icon before the heading */
@@ -416,7 +519,10 @@ export interface ProfileEntitySectionProps<E extends AnyEntity>
 
 /**
  * Account section of one {@link ProfileEntityCard}: the section row (heading, icon, help
- * line) with the card of the record's `fields` (settings rows, "Modifier" in place).
+ * line) with the card of the record's `fields` (settings rows, "Modifier" in place). The
+ * card has no heading of its own: one card, one heading, the section's (a card label
+ * repeated it, "Entreprise" over "Identité de l'entreprise", owner 2026-12-01); "Modifier"
+ * is named by the section title.
  *
  * @example
  * ```tsx
@@ -604,6 +710,7 @@ export function ProfileTile({
 }: ProfileTileProps) {
   return (
     <Card
+      {...FLAT_CARD}
       content={
         <Stack gap="tight">
           {renderCardHeader(
@@ -651,9 +758,8 @@ export interface ProfileTemplateProps {
   /** Status next to the heading (e.g. a `Badge` with the account status). Default: the user's role */
   badge?: ReactNode;
   /**
-   * Links to the app's core tasks (e.g. "Commander", "Mes commandes"), in the title row
-   * before sign-out: account pages are where customers look for them. Give them more
-   * weight than sign-out (primary / outline), which stays a ghost button.
+   * Links to the app's core tasks (e.g. "Commander", "Mes commandes"), at the end of the
+   * title row: account pages are where customers look for them.
    */
   actions?: ReactNode;
   /** Status message under the header (e.g. an `Alert` explaining the account status, with its action) */
@@ -685,20 +791,22 @@ export interface ProfileTemplateProps {
  * Baymard (people come for one task, tracking first), Shopify customer accounts, Stripe /
  * Vercel / GitHub settings.
  *
- * 1. Header — the framework `PageTitle` (the app pages' h1 and spacing): title, status
+ * 1. Header — the framework `PageTitle` (the app pages' h1 and spacing, at the h2 size: a
+ *    settings page, not a hero; owner 2026-12-01, D4): title, status
  *    badge and subtitle under it, the photo when the user has one (no initials bubble);
- *    the app's `actions` (core tasks) then sign-out (ghost) at the end of the title row
- *    (on a phone, sign-out is the page's last line instead)
+ *    the app's `actions` (core tasks) at the end of the title row. No sign-out there: the
+ *    app header has one (owner 2026-12-01, D5)
  * 2. `alert` — the app's status message
  * 3. `status` — the app's {@link ProfileTile}s (latest order, cart)
- * 4. Sections as settings rows ({@link ProfileSection}): heading, icon and help line at the
- *    start, the card(s) to the content edge, values as label / value rows, one quiet
+ * 4. Sections as settings rows ({@link ProfileSection}) on the page grid (three columns from
+ *    laptop width, the status tiles one each): heading, icon and help line in the first
+ *    column, the card(s) across the other two, values as label / value rows, one quiet
  *    "Modifier" per card editing it in place; heading above the card below laptop width.
  *    Built-in identity (sign-in e-mail, password), security, subscription (each one the app
  *    turns off), then the app's sections (`children`)
- * 5. Danger zone — last, destructive outline: consequences in plain words and the delete
- *    button (then `ConfirmDeleteDialog` / `ReauthDialog`); once deleted or signed out, the
- *    home page
+ * 5. Danger zone — destructive outline: consequences in plain words and the delete
+ *    button (then `ConfirmDeleteDialog` / `ReauthDialog`); once deleted, the home page
+ * 6. Sign-out — the page's last line, a ghost button; signed out, the home page
  *
  * @example
  * ```tsx
@@ -773,8 +881,10 @@ export function ProfileTemplate({
 
   return (
     <PageContainer variant={pageVariant}>
-      {/* The page title as on the app's pages: the h1, the status, the subtitle */}
+      {/* The page title as on the app's pages (the h1, the status, the subtitle), at the
+          settings size: the theme's h1 is hero-sized (owner 2026-12-01, D4) */}
       <PageTitle
+        level="h2"
         title={title ?? displayName}
         meta={
           <Stack direction="row" align="center" gap="medium">
@@ -795,20 +905,7 @@ export function ProfileTemplate({
             </Stack>
           </Stack>
         }
-        actions={
-          <>
-            {actions}
-            {/* The least prominent action of the page: ghost, last in the title row (phone: the page's last line) */}
-            <Button
-              className="dndev-hide-phone"
-              variant={BUTTON_VARIANT.GHOST}
-              icon={LogOut}
-              onClick={leave}
-            >
-              {t('templates.profile.signOut')}
-            </Button>
-          </>
-        }
+        actions={actions}
       />
       {/* A Section, like the app's pages: their content edge (gutters) and bottom spacing */}
       <Section textAlign="start">
@@ -926,8 +1023,8 @@ export function ProfileTemplate({
             </Stack>
           </ProfileSection>
 
-          {/* Phone: sign-out is the page's last line (the title row keeps it from tablet up) */}
-          <Stack className="dndev-phone-only" align="center">
+          {/* Sign-out: the page's last line, the least prominent action (the app header has one too, D5) */}
+          <Stack align="center">
             <Button variant={BUTTON_VARIANT.GHOST} icon={LogOut} onClick={leave}>
               {t('templates.profile.signOut')}
             </Button>

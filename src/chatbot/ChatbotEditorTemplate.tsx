@@ -55,7 +55,8 @@ export interface ChatbotEditorTemplateProps extends ChatTreeEditorProps {
  * }
  * ```
  *
- * @param props - Title, description, editor props (`languages`, `onChange`, `onPublish`)
+ * @param props - Title, description, editor props (`languages`, `onChange`, `onPublish`,
+ * `workshop`: workshop mode, off by default; `source`: host document source)
  * @returns The page content
  */
 export function ChatbotEditorTemplate({

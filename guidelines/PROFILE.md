@@ -8,27 +8,30 @@
 
 The page sits in a `PageContainer` (`pageVariant`, default `docs`: a readable column; an app whose pages all use one width passes it).
 
-1. **Header**: the framework `PageTitle` (as app pages open): `title` (h1, default the user's name), then `badge` (default the role) and `subtitle` (default the e-mail) under it; the user's photo when there is one (no initials bubble). The app's `actions` (core tasks), then sign-out, a ghost button at the end of the title row. On a phone sign-out is the page's last line instead. Signed out: the home page.
+1. **Header**: the framework `PageTitle` (as app pages open) at the settings size (`level="h2"`: a settings page, not a hero): `title` (h1, default the user's name), then `badge` (default the role) and `subtitle` (default the e-mail) under it; the user's photo when there is one (no initials bubble). The app's `actions` (core tasks) at the end of the title row. No sign-out there: the app header has one.
 2. **`alert`**: the app's status message (an `Alert`, with its action when the status needs one).
-3. **`status`**: the app's status strip, `ProfileTile`s side by side (each at least 16rem, stacked below): what changes between visits, the latest order and its delivery stage first (tracking is the top self-service task), the cart. Each tile: `label` (small heading), `icon`, `value` (main line), `children` (e.g. a stage bar), `meta` (muted line), `actions` (links or a button).
+3. **`status`**: the app's status strip, `ProfileTile`s on the page grid (three equal columns from laptop width, one tile each; below, side by side while each keeps 16rem, else stacked): what changes between visits, the latest order and its delivery stage first (tracking is the top self-service task), the cart. Each tile: `label` (small heading), `icon`, `value` (main line), `children` (e.g. a stage bar), `meta` (muted line), `actions` (links or a button).
 4. **Built-in sections**: identity (sign-in: name, login e-mail + verified badge, password with "Changer"), security (linked providers), subscription (plan, billing link). Each one off with `identity={false}`, `security={false}`, `subscription={false}`.
 5. **App sections**: `children`, in the order given.
-6. **Danger zone**, always last: destructive heading and card outline, `deleteDescription` (what deletion removes and keeps, in plain words) beside an outline "delete" button (not primary), then the framework's `ConfirmDeleteDialog` / `ReauthDialog`. Once deleted: the home page.
+6. **Danger zone**, the last section: destructive heading and card outline, `deleteDescription` (what deletion removes and keeps, in plain words) beside an outline "delete" button (not primary), then the framework's `ConfirmDeleteDialog` / `ReauthDialog`. Once deleted: the home page.
+7. **Sign-out**: the page's last line, a ghost button, at every width. Signed out: the home page.
 
 ## Sections
 
-Every section is a **settings row** (`ProfileSection`): at the start its heading (h2), icon and one help line (`description`: what the section is used for); then its card, or its cards side by side (`group`), up to the content edge. From laptop width the heading column is 14 to 18.75rem; below, the heading sits above the card. A hairline closes each section.
+Every section is a **settings row** (`ProfileSection`) on the page grid: its heading (an h2 at the h4 size, one step under the page title), icon and one help line (`description`: what the section is used for) in the first of three columns; its card, or its cards side by side (`group`), across the other two, so the card's edge lines up with the second status tile. Below laptop width the heading sits above the card. Sections are spaced by the page's gap, without a rule between them: the card borders and the row hairlines are the only lines.
 
-Values are **settings rows** (`DescriptionList orientation="rows"`): a 12.5rem label column with the value beside it, a hairline between rows; label above value below tablet.
+Values are **settings rows** (`DescriptionList orientation="rows"`): a label column (18rem, at most 40% of the card: a long label stays on one line) with the value beside it, a hairline between rows; label above value below tablet.
 
-A card (`ProfileCard`) has a header row: its `label` (h3) and, when editable, a quiet **"Modifier" link** at the end. The link's accessible name includes the card label (else the section title), visually hidden. It opens the card's editor in place, with its own save; the other sections stay readable. After the save the summary returns with an inline confirmation and focus goes back to the link. Errors stay in the editor, inline, never as toasts.
+Cards and tiles are flat: the theme's `--card`, the surface's hairline border, no glow gradient, no shadow.
+
+A card (`ProfileCard`) has a header row: its `label` (h3) and, when editable, a quiet **"Modifier" link** at the end. A card without a label (a one-card section) has no header row: "Modifier" sits at the end of the summary's first line. The link's accessible name includes the card label (else the section title), visually hidden. It opens the card's editor in place, with its own save; the other sections stay readable. After the save the summary returns with an inline confirmation and focus goes back to the link. Errors stay in the editor, inline, never as toasts.
 
 | Component | Use |
 |-----------|-----|
-| `ProfileSection` | Any section: `title`, `icon`, `description`, `children` (one card's summary, links), `label` (its card's heading), `edit={({ close, saved }) => …}` for an editor of your own. `group`: the children are `ProfileCard`s side by side (each at least 18rem). `tone="danger"`: destructive heading and outline, no closing hairline |
+| `ProfileSection` | Any section: `title`, `icon`, `description`, `children` (one card's summary, links), `label` (its card's heading), `edit={({ close, saved }) => …}` for an editor of your own. `group`: the children are `ProfileCard`s side by side (each at least 18rem). `tone="danger"`: destructive heading and outline |
 | `ProfileCard` | One card inside a `group` section: `label`, `children`, `edit`, `editName` (accessible name without a label) |
-| `ProfileEntityCard` | One card for some fields of one entity record: summary (settings rows, empty "—", fields hidden by their `conditions` left out) + `EntityFormRenderer` with `fields` (only those fields, buttons in place). `summary` replaces the field list (e.g. an address as one block); `onSubmit` replaces the default writer; `onSaved` runs after a save (re-read the record); `children` under the summary |
-| `ProfileEntitySection` | A section of one `ProfileEntityCard`: `title`, `icon`, `description` + the card's props |
+| `ProfileEntityCard` | One card for some fields of one entity record: summary (settings rows, fields hidden by their `conditions` left out; an empty value the viewer may edit shows an "Ajouter" link opening the editor (`templates.profile.add`), an empty read-only one "—") + `EntityFormRenderer` with `fields` (only those fields, buttons in place). `summary` replaces the field list (e.g. an address as one block); `onSubmit` replaces the default writer; `onSaved` runs after a save (re-read the record); `children` under the summary |
+| `ProfileEntitySection` | A section of one `ProfileEntityCard`: `title`, `icon`, `description` + the card's props except `label`: one card, one heading (the section's, which also names "Modifier") |
 | `ProfileIdentitySection` | The sign-in section, to place yourself (with `identity={false}`). "Changer" on the password row sends the provider's password reset link to the login e-mail and confirms inline (`templates.profile.identity.passwordSent`) |
 | `ProfileTile` | One status tile (`status`) |
 

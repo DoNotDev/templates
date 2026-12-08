@@ -3,7 +3,7 @@
 /**
  * @fileoverview Chatbot Templates Barrel Exports
  * @description Admin page templates of the decision-tree bot (`@donotdev/ai`): editor,
- * conversations, statistics.
+ * conversations and statistics (one page, two tabs).
  *
  * @version 0.1.0
  * @since 0.3.6
@@ -11,5 +11,4 @@
  */
 
 export * from './ChatbotEditorTemplate';
-export * from './ChatbotConversationsTemplate';
-export * from './ChatbotStatsTemplate';
+export * from './ChatbotAdminTemplate';
