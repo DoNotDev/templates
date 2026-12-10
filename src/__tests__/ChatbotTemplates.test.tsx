@@ -1,92 +1,59 @@
 // @vitest-environment happy-dom
 /**
  * @fileoverview Chatbot admin templates
- * @description With @donotdev/ai the templates render its admin components with their props
- * (the admin page: period picker and three tabs; the editor under a translated title); without it
- * (the bundler's empty module) the disabled-feature notice.
+ * @description The templates compose the capability screens: the admin page one tab per admin
+ * capability the caller may use (listed), titled by its card, the URL's tab open, with the
+ * screens' links; the editor the bot settings with save and publish.
  */
 
 import { render, screen } from '@testing-library/react';
 import { createElement } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+
+const listed = new Set(['reports', 'conversations', 'faqEntries']);
 
 vi.mock('@donotdev/core', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 vi.mock('@donotdev/components', () => {
-  const Section = (p: { title?: string; actions?: unknown; children?: unknown }) =>
-    createElement('section', null, createElement('h2', null, p.title), p.actions as never, p.children as never);
-  const pass = (p: { children?: unknown }) => createElement('div', null, p.children as never);
-  const Tabs = (p: { value: string; items: { value: string; label: string; content: unknown }[] }) =>
+  const Section = (p: { title?: string; children?: ReactNode }) =>
+    createElement('section', null, p.title ? createElement('h2', null, p.title) : null, p.children);
+  const Tabs = (p: { value: string; items: { value: string; label: string; content: ReactNode }[] }) =>
     createElement('div', null, ...p.items.map((item) =>
-      createElement('div', { key: item.value }, item.label, item.value === p.value ? (item.content as never) : null)));
-  return { Section, Stack: pass, Tabs, Text: pass, Spinner: () => null };
+      createElement('div', { key: item.value }, `tab:${item.label}`, item.value === p.value ? item.content : null)));
+  const Text = (p: { children?: ReactNode }) => createElement('p', null, p.children);
+  return { Section, Tabs, Text };
 });
 vi.mock('@donotdev/ui', () => ({
-  FeatureDisabled: (p: { featureName: string }) =>
-    createElement('p', null, `disabled:${p.featureName}`),
-  useLocation: () => ({ pathname: '/conversations' }),
+  CapabilityScreens: (p: { children?: ReactNode }) => createElement('div', null, p.children),
+  useCapabilityScreens: () => ({
+    card: (name: string) => (listed.has(name) ? { name, title: `${name} title` } : undefined),
+  }),
+  CapabilityScreen: (p: { name: string; actions?: { name: string }[]; rowActions?: { name: string }[] }) =>
+    createElement('p', null, `screen:${p.name}:${(p.actions ?? []).map((a) => a.name).join(',')}:${(p.rowActions ?? []).map((a) => a.name).join(',')}`),
+  useLocation: () => ({ pathname: '/chatbot' }),
   useNavigate: () => () => {},
-  useSearchParams: () => new URLSearchParams('days=7&conversation=c1'),
+  useSearchParams: () => new URLSearchParams('tab=faqEntries'),
 }));
 
 describe('chatbot templates', () => {
-  beforeEach(() => {
-    vi.resetModules();
-    vi.doUnmock('@donotdev/ai/chatbot/admin');
-    vi.doUnmock('@donotdev/ai/chatbot/editor');
+  it('admin: one tab per listed admin capability, titled by its card; the URL tab open', async () => {
+    const { ChatbotAdminTemplate } = await import('../chatbot');
+    render(createElement(ChatbotAdminTemplate));
+    expect(screen.getByText('tab:reports title')).toBeTruthy();
+    expect(screen.getByText('tab:conversations title')).toBeTruthy();
+    // not listed for this caller: no tab
+    expect(screen.queryByText('tab:approvals title')).toBeNull();
+    expect(screen.queryByText('tab:stats title')).toBeNull();
+    expect(screen.getByText('screen:faqEntries:faqSync,faqEntrySave:faqEntrySave,faqEntryDelete')).toBeTruthy();
+    expect(screen.queryByText(/^screen:reports/)).toBeNull();
   });
 
-  it('render the admin components with their props', async () => {
-    vi.doMock('@donotdev/ai/chatbot/admin', () => ({
-      CHAT_ADMIN_PERIOD_DAYS: [7, 30, 90],
-      CHAT_CONVERSATION_QUERY: { tab: 'tab', conversation: 'conversation', days: 'days' },
-      ChatConversations: (p: { days: number; conversationId: string | null; userLabel?: (id: string) => string }) =>
-        createElement('p', null, `conversations:${p.days}:${p.conversationId}:${p.userLabel?.('u1') ?? ''}`),
-      ChatStats: (p: { summary?: { fallbackNodeId?: string } }) =>
-        createElement('p', null, `stats:${p.summary?.fallbackNodeId ?? ''}`),
-      ChatPeriodPicker: (p: { days: number }) => createElement('p', null, `period:${p.days}`),
-      ChatKnowledge: () => createElement('p', null, 'knowledge'),
-    }));
-    vi.doMock('@donotdev/ai/chatbot/editor', () => ({
-      ChatTreeEditor: (p: { languages?: string[] }) =>
-        createElement('p', null, `editor:${p.languages?.join(',') ?? ''}`),
-    }));
-    const { ChatbotAdminTemplate, ChatbotEditorTemplate } = await import('../chatbot');
-    render(
-      createElement('div', null,
-        createElement(ChatbotAdminTemplate, {
-          userLabel: (id: string) => `mail-${id}`,
-          summary: { fallbackNodeId: 'sorry' },
-        }),
-        createElement(ChatbotEditorTemplate, { languages: ['fr', 'en'] })
-      )
-    );
-    // The URL names the period and the conversation; no `tab`: the conversations tab.
-    expect(screen.getByText('period:7')).toBeTruthy();
-    expect(screen.getByText('conversations:7:c1:mail-u1')).toBeTruthy();
-    expect(screen.getByText('chatbotAdmin.tabs.stats')).toBeTruthy();
-    expect(screen.getByText('chatbotAdmin.tabs.knowledge')).toBeTruthy();
-    expect(screen.queryByText('stats:sorry')).toBeNull();
-    expect(await screen.findByText('editor:fr,en')).toBeTruthy();
-  });
-
-  it('without @donotdev/ai: the disabled-feature notice', async () => {
-    vi.doMock('@donotdev/ai/chatbot/admin', () => ({
-      ChatConversations: undefined,
-      ChatStats: undefined,
-      ChatPeriodPicker: undefined,
-      ChatKnowledge: undefined,
-      CHAT_ADMIN_PERIOD_DAYS: undefined,
-      CHAT_CONVERSATION_QUERY: undefined,
-    }));
-    const { ChatbotAdminTemplate, ChatbotEditorTemplate } = await import('../chatbot');
-    render(
-      createElement('div', null,
-        createElement(ChatbotAdminTemplate),
-        createElement(ChatbotEditorTemplate)
-      )
-    );
-    expect(screen.getAllByText('disabled:chatbotAdmin.unavailable.feature')).toHaveLength(2);
+  it('editor: the bot settings with save and publish, under the page title', async () => {
+    const { ChatbotEditorTemplate } = await import('../chatbot');
+    render(createElement(ChatbotEditorTemplate));
+    expect(screen.getByText('chatbotAdmin.pages.editor')).toBeTruthy();
+    expect(screen.getByText('screen:botSettings:botSettingsSave,botSettingsPublish:')).toBeTruthy();
   });
 });

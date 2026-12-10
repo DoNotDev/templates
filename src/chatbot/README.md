@@ -1,13 +1,13 @@
 # Chatbot Templates
 
-Admin page templates of the decision-tree bot (`@donotdev/ai`, guide: `packages/features/ai/guidelines/CHATBOT.md` section 11). The bot is the app's `appConfig.ai.chatbot`.
+Admin page templates of the chatbot (`@donotdev/ai`, guide: `packages/features/ai/guidelines/CHATBOT.md`). Every screen is generated from a capability's schemas by `CapabilityScreen` (`@donotdev/ui`): a read capability is a list (paged, « Load more ») or a detail, a write capability a form called with an idempotency key. Titles, descriptions and option labels are the capabilities' texts (`describe`). A screen shows only what `ai/list` returns for the caller (the server's `when`); every call goes through the `ai` function, never to a table.
 
 | Template | Renders | Props |
 |----------|---------|-------|
-| `ChatbotEditorTemplate` | `ChatTreeEditor` (`@donotdev/ai/chatbot/editor`, loaded lazily: React Flow stays out of other pages; needs `@xyflow/react`) | `title?`, `description?`, `languages?`, `onChange?`, `onPublish?`, `workshop?` (workshop mode, off by default), `source?` (host document source; default: the bot's rows). A new tree starts with one scope line (`scope.1`: what the bot does, required once the tree takes typed text); the tree panel edits the scope lines and the reply overrides (CHATBOT.md section 2) |
-| `ChatbotAdminTemplate` | One Section: the period (`ChatPeriodPicker`) in its title row, tabs `ChatConversations` (a conversation opens in a side sheet, each turn's message verbatim as the visitor saw it, whatever the tree became; turns stored before 2026-12-08 read "no longer available") and `ChatStats` (a poor rating opens its conversation). Tab, period and open conversation in the URL (`CHAT_CONVERSATION_QUERY`: `?tab=stats`, `?days=7, 30 or 90`, `?conversation=<id>`) | `userLabel?`, `summary?` |
+| `ChatbotAdminTemplate` | One Section, one tab per admin capability the caller may use (`CHATBOT_ADMIN_SCREENS`): `reports` (row: `reportReply`), `approvals` (row: `approve`, `refuse`), `conversations` (row: `conversation`), `stats`, `faqEntries` (`faqSync`, `faqEntrySave`; row: `faqEntrySave`, `faqEntryDelete`). Open tab in the URL (`?tab=<capability>`) | `screens?`, `functionName?` |
+| `ChatbotEditorTemplate` | The bot settings (`botSettings`: draft and published), « Save draft » (`botSettingsSave`, prefilled from the draft) and « Publish » (`botSettingsPublish`) | `title?`, `functionName?` |
 
-Without `@donotdev/ai` (aliased to an empty module, `chatbotImports.ts`) each shows the framework's disabled-feature notice; without `ai.chatbot` the component says so.
+Without `@donotdev/ai` (aliased to an empty module, `@donotdev/ui` `ai/aiImports.ts`) each shows the framework's disabled-feature notice.
 
 ## Usage
 
@@ -27,3 +27,5 @@ export default function ChatbotPage() {
   );
 }
 ```
+
+An app's own capability gets the same screen: `<CapabilityScreens><CapabilityScreen name="orders" /></CapabilityScreens>`.

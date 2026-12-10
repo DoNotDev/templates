@@ -2,58 +2,71 @@
 // packages/templates/src/chatbot/ChatbotAdminTemplate.tsx
 
 /**
- * @fileoverview Chatbot admin template (conversations, statistics, knowledge)
- * @description The admin page of the app's bot (`appConfig.ai.chatbot`): one Section, the period
- * (7, 30 or 90 days) at the end of its title row, three tabs: the conversations
- * (`ChatConversations`, one opens in a side sheet), the statistics (`ChatStats`; a poor rating's
- * row opens its conversation in the first tab) and the knowledge base (`ChatKnowledge`: « Refresh
- * knowledge » and its entries). The tab, the period and the open conversation are in the URL
- * (`CHAT_CONVERSATION_QUERY`: `?tab=stats|knowledge`, `?days=7|30|90`, `?conversation=<id>`), so a link
- * opens the page on any of them.
+ * @fileoverview Chatbot admin template
+ * @description The admin page of the app's bot: one Section, one tab per admin capability the
+ * caller may use now (`ai/list`; the server's `when` gates, an admin sees them all), each its
+ * generated screen (`CapabilityScreen` of `@donotdev/ui`): the reports (a row opens, « Reply »),
+ * the approvals waiting (approve, refuse), the conversations (a row opens its turns), the
+ * statistics over the days asked, the FAQ entries (refresh, add, edit, delete). Tabs are titled
+ * by the capabilities' texts. The open tab is in the URL (`?tab=<capability>`).
  *
- * @version 0.1.0
+ * @version 0.2.0
  * @since 0.3.7
  * @author AMBROISE PARK Consulting
  */
 
-import { Section, Tabs } from '@donotdev/components';
+import { Section, Tabs, Text } from '@donotdev/components';
 import { useTranslation } from '@donotdev/core';
-import type { ChatTurnsSummaryOptions } from '@donotdev/ai/chatbot';
-import type { ChatAdminPeriodDays } from '@donotdev/ai/chatbot/admin';
-import { useLocation, useNavigate, useSearchParams } from '@donotdev/ui';
-
-import { ChatbotUnavailable } from './ChatbotUnavailable';
 import {
-  CHAT_ADMIN_PERIOD_DAYS,
-  CHAT_CONVERSATION_QUERY,
-  ChatConversations,
-  ChatKnowledge,
-  ChatPeriodPicker,
-  ChatStats,
-  isChatbotModuleAvailable,
-} from './chatbotImports';
+  CapabilityScreen,
+  CapabilityScreens,
+  useCapabilityScreens,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from '@donotdev/ui';
+import type { CapabilityScreenProps } from '@donotdev/ui';
 
-/** Period shown when the URL names none, in days. */
-const DEFAULT_DAYS: ChatAdminPeriodDays = 30;
+/** URL query naming the open tab (a capability name). */
+const TAB_QUERY = 'tab';
 
-/** `?tab=` values of the statistics and knowledge tabs (the conversations tab has no `tab` query). */
-const STATS_TAB = 'stats';
-const KNOWLEDGE_TAB = 'knowledge';
-const CONVERSATIONS_TAB = 'conversations';
+/** The admin capabilities' screens, one tab each, in this order. */
+export const CHATBOT_ADMIN_SCREENS: readonly CapabilityScreenProps[] = [
+  { name: 'reports', rowActions: [{ name: 'reportReply', fixed: ['reportId'] }] },
+  {
+    name: 'approvals',
+    rowActions: [
+      { name: 'approve', fixed: ['taskId'] },
+      { name: 'refuse', fixed: ['taskId'] },
+    ],
+  },
+  { name: 'conversations', rowActions: [{ name: 'conversation', fixed: ['contextId'] }] },
+  { name: 'stats' },
+  {
+    name: 'faqEntries',
+    actions: [{ name: 'faqSync' }, { name: 'faqEntrySave' }],
+    rowActions: [
+      {
+        name: 'faqEntrySave',
+        fixed: ['language', 'key'],
+        prefill: ['question', 'answer', 'permission', 'actions'],
+      },
+      { name: 'faqEntryDelete', fixed: ['language', 'key'] },
+    ],
+  },
+];
 
 /** Props of {@link ChatbotAdminTemplate}. */
 export interface ChatbotAdminTemplateProps {
-  /** Shown for a login (`userId`), e.g. its e-mail from the app's user list. Default: the start of the id. */
-  userLabel?: (userId: string) => string;
-  /**
-   * Summary options of the statistics. Default: the contract's actions flagged `handoff`.
-   */
-  summary?: ChatTurnsSummaryOptions;
+  /** The screens, one tab each. Default: {@link CHATBOT_ADMIN_SCREENS}. */
+  screens?: readonly CapabilityScreenProps[];
+  /** The deployed `ai` function. Default: `AI_ROUTE.FUNCTION`. */
+  functionName?: string;
 }
 
 /**
- * The bot's conversations and statistics, for an admin page (the page guards admins; the
- * database's row-level security limits the reads to admins anyway).
+ * The bot's admin screens, for an admin page (the page guards admins; the server checks every
+ * call anyway). Needs `@donotdev/ai`; without it the disabled-feature notice.
  *
  * @example
  * ```tsx
@@ -73,90 +86,55 @@ export interface ChatbotAdminTemplateProps {
  * }
  * ```
  *
- * @param props - Login labels, summary options
+ * @param props - Screens, function name
  * @returns The page's Section
  */
-export function ChatbotAdminTemplate(props: ChatbotAdminTemplateProps) {
-  if (
-    !isChatbotModuleAvailable ||
-    !ChatConversations ||
-    !ChatStats ||
-    !ChatPeriodPicker ||
-    !ChatKnowledge
-  ) {
-    return <ChatbotUnavailable />;
-  }
-  return <ChatbotAdmin {...props} />;
+export function ChatbotAdminTemplate({
+  screens = CHATBOT_ADMIN_SCREENS,
+  functionName,
+}: ChatbotAdminTemplateProps) {
+  return (
+    <CapabilityScreens functionName={functionName}>
+      <ChatbotAdmin screens={screens} />
+    </CapabilityScreens>
+  );
 }
 
-function ChatbotAdmin({ userLabel, summary }: ChatbotAdminTemplateProps) {
+function ChatbotAdmin({ screens }: { screens: readonly CapabilityScreenProps[] }) {
   const { t } = useTranslation('ai');
+  const { card } = useCapabilityScreens();
   const query = useSearchParams();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const keys = CHAT_CONVERSATION_QUERY;
-  const askedTab = query.get(keys.tab);
-  const tab = askedTab === STATS_TAB || askedTab === KNOWLEDGE_TAB ? askedTab : CONVERSATIONS_TAB;
-  const asked = Number(query.get(keys.days));
-  const days = CHAT_ADMIN_PERIOD_DAYS.find((d) => d === asked) ?? DEFAULT_DAYS;
-  const conversationId = query.get(keys.conversation);
+  const shown = screens.filter((screen) => card(screen.name));
+  if (shown.length === 0) {
+    return (
+      <Section textAlign="start">
+        <Text variant="muted">{t('chatbotAdmin.empty')}</Text>
+      </Section>
+    );
+  }
+  const asked = query.get(TAB_QUERY);
+  const tab = shown.find((screen) => screen.name === asked)?.name ?? shown[0]!.name;
 
-  /** Sets (string) or removes (null) URL query values, in one navigation. */
-  const go = (patch: Record<string, string | null>) => {
+  const open = (value: string) => {
     const next = new URLSearchParams(query.toString());
-    for (const [key, value] of Object.entries(patch)) {
-      if (value === null) next.delete(key);
-      else next.set(key, value);
-    }
-    const search = next.toString();
-    navigate(search ? `${pathname}?${search}` : pathname);
+    next.set(TAB_QUERY, value);
+    navigate(`${pathname}?${next.toString()}`);
   };
 
   return (
-    <Section
-      textAlign="start"
-      actions={
-        <ChatPeriodPicker
-          days={days}
-          onChange={(next) => go({ [keys.days]: String(next), [keys.conversation]: null })}
-        />
-      }
-    >
+    <Section textAlign="start">
       <Tabs
         variant="secondary"
         justify="start"
         value={tab}
-        onValueChange={(value) => go({ [keys.tab]: value === CONVERSATIONS_TAB ? null : value })}
-        items={[
-          {
-            value: CONVERSATIONS_TAB,
-            label: t('chatbotAdmin.tabs.conversations'),
-            content: (
-              <ChatConversations
-                days={days}
-                conversationId={conversationId}
-                onConversationChange={(id) => go({ [keys.conversation]: id })}
-                userLabel={userLabel}
-              />
-            ),
-          },
-          {
-            value: STATS_TAB,
-            label: t('chatbotAdmin.tabs.stats'),
-            content: (
-              <ChatStats
-                days={days}
-                summary={summary}
-                onOpenConversation={(id) => go({ [keys.tab]: null, [keys.conversation]: id })}
-              />
-            ),
-          },
-          {
-            value: KNOWLEDGE_TAB,
-            label: t('chatbotAdmin.tabs.knowledge'),
-            content: <ChatKnowledge />,
-          },
-        ]}
+        onValueChange={open}
+        items={shown.map((screen) => ({
+          value: screen.name,
+          label: card(screen.name)!.title,
+          content: <CapabilityScreen {...screen} heading={false} />,
+        }))}
       />
     </Section>
   );

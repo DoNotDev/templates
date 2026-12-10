@@ -3,44 +3,42 @@
 
 /**
  * @fileoverview Chatbot editor page template
- * @description An admin page of the app's bot (`appConfig.ai.chatbot`): the visual tree editor
- * (`ChatTreeEditor` of `@donotdev/ai/chatbot/editor`), loaded lazily (React Flow and its
- * stylesheet stay out of every other page). Without `@donotdev/ai` the framework's
- * disabled-feature notice; without the config entry the editor says so.
+ * @description The bot's settings, for an admin page: the draft and the published settings
+ * (`botSettings`), « Save draft » (`botSettingsSave`, its form prefilled from the draft) and
+ * « Publish » (`botSettingsPublish`), each the generated screen of its capability
+ * (`CapabilityScreen` of `@donotdev/ui`), titled by the capabilities' texts. Needs
+ * `@donotdev/ai`; without it the disabled-feature notice.
  *
- * @version 0.1.0
+ * @version 0.2.0
  * @since 0.3.6
  * @author AMBROISE PARK Consulting
  */
 
-import { lazy, Suspense } from 'react';
-
-import { Spinner } from '@donotdev/components';
+import { Section } from '@donotdev/components';
 import { useTranslation } from '@donotdev/core';
-import type { ChatTreeEditorProps } from '@donotdev/ai/chatbot/editor';
+import { CapabilityScreen, CapabilityScreens } from '@donotdev/ui';
+import type { CapabilityLink } from '@donotdev/ui';
 
-import { ChatbotTemplateFrame } from './ChatbotTemplateFrame';
-import { ChatbotUnavailable } from './ChatbotUnavailable';
-import { isChatbotModuleAvailable } from './chatbotImports';
+/** The bot settings' fields the save form is prefilled with, from the draft. */
+const SETTINGS_FIELDS = ['disabled', 'approval', 'texts', 'retentionDays'] as const;
 
-// The editor's chunk (React Flow): loaded only when this template renders.
-const ChatTreeEditor = lazy(() =>
-  import('@donotdev/ai/chatbot/editor').then((m) => ({
-    default: m.ChatTreeEditor,
-  }))
-);
+/** The editor's actions on the settings: save the draft, publish it. */
+const EDITOR_ACTIONS: readonly CapabilityLink[] = [
+  { name: 'botSettingsSave', from: 'draft', prefill: SETTINGS_FIELDS },
+  { name: 'botSettingsPublish' },
+];
 
-/** Props of {@link ChatbotEditorTemplate}: the editor's own props plus the page text. */
-export interface ChatbotEditorTemplateProps extends ChatTreeEditorProps {
+/** Props of {@link ChatbotEditorTemplate}. */
+export interface ChatbotEditorTemplateProps {
   /** Page title. Default: `ai:chatbotAdmin.pages.editor`. */
   title?: string;
-  /** Text under the title. */
-  description?: string;
+  /** The deployed `ai` function. Default: `AI_ROUTE.FUNCTION`. */
+  functionName?: string;
 }
 
 /**
- * The bot's visual editor, for an admin page (the page guards admins; the database's row-level
- * security limits the writes to admins anyway). Needs `@xyflow/react` in the admin app.
+ * The bot's settings editor, for an admin page (the page guards admins; the server checks every
+ * call anyway).
  *
  * @example
  * ```tsx
@@ -55,25 +53,16 @@ export interface ChatbotEditorTemplateProps extends ChatTreeEditorProps {
  * }
  * ```
  *
- * @param props - Title, description, editor props (`languages`, `onChange`, `onPublish`,
- * `workshop`: workshop mode, off by default; `source`: host document source)
- * @returns The page content
+ * @param props - Title, function name
+ * @returns The page's Section
  */
-export function ChatbotEditorTemplate({
-  title,
-  description,
-  ...editor
-}: ChatbotEditorTemplateProps) {
+export function ChatbotEditorTemplate({ title, functionName }: ChatbotEditorTemplateProps) {
   const { t } = useTranslation('ai');
-  if (!isChatbotModuleAvailable) return <ChatbotUnavailable />;
   return (
-    <ChatbotTemplateFrame
-      title={title ?? t('chatbotAdmin.pages.editor')}
-      description={description}
-    >
-      <Suspense fallback={<Spinner />}>
-        <ChatTreeEditor {...editor} />
-      </Suspense>
-    </ChatbotTemplateFrame>
+    <Section title={title ?? t('chatbotAdmin.pages.editor')} titleVariant="heading" textAlign="start">
+      <CapabilityScreens functionName={functionName}>
+        <CapabilityScreen name="botSettings" heading={false} actions={EDITOR_ACTIONS} />
+      </CapabilityScreens>
+    </Section>
   );
 }
