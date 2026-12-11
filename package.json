@@ -1,6 +1,6 @@
 {
   "name": "@donotdev/templates",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "type": "module",
   "private": false,
   "license": "MIT",
@@ -46,18 +46,18 @@
     "type-check": "bunx tsc --noEmit"
   },
   "dependencies": {
-    "@donotdev/components": "^0.4.1",
-    "@donotdev/core": "^0.4.1",
-    "@donotdev/ui": "^0.4.1",
+    "@donotdev/components": "^0.4.2",
+    "@donotdev/core": "^0.4.2",
+    "@donotdev/ui": "^0.4.2",
     "marked": "^17.0.6",
     "marked-footnote": "^1.4.0"
   },
   "peerDependencies": {
-    "@donotdev/ai": "^0.4.1",
-    "@donotdev/auth": "^0.4.1",
-    "@donotdev/billing": "^0.4.1",
-    "@donotdev/crud": "^0.4.1",
-    "@donotdev/oauth": "^0.4.1",
+    "@donotdev/ai": "^0.4.2",
+    "@donotdev/auth": "^0.4.2",
+    "@donotdev/billing": "^0.4.2",
+    "@donotdev/crud": "^0.4.2",
+    "@donotdev/oauth": "^0.4.2",
     "@hookform/resolvers": "^5.9.2",
     "lucide-react": "^0.575.0",
     "react": "^19.3.1",
