@@ -14,7 +14,7 @@
  * @author AMBROISE PARK Consulting
  */
 
-import { CreditCard, Lock, LogOut, Trash2, User } from 'lucide-react';
+import { Bot, CreditCard, Lock, LogOut, Trash2, User } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 
@@ -52,7 +52,7 @@ import type { AnyEntity, EntityFormRendererProps } from '@donotdev/core';
 import {
   EntityFormRenderer,
   PageContainer,
-  useAuthSafe,
+  useCaller,
   useNavigate,
 } from '@donotdev/ui';
 
@@ -63,6 +63,7 @@ import {
   ConfirmDeleteDialog,
   ReauthDialog,
 } from './authImports';
+import { ConnectedAgents, hasAgentServer } from './ConnectedAgents';
 import {
   formatValue,
   isCrudModuleAvailable,
@@ -438,8 +439,8 @@ export function ProfileEntityCard<E extends AnyEntity>({
   if (!isCrudModuleAvailable) return null;
 
   const { t } = useTranslation([entity.namespace, 'crud', 'dndev']);
-  // The form's role (EntityFormRenderer): an empty value it edits gets "Ajouter"
-  const viewerRole = useAuthSafe('userRole');
+  // The form's caller (EntityFormRenderer): an empty value it edits gets "Ajouter"
+  const caller = useCaller();
   const descriptor = describeEntity(entity);
   // why: on edit, defaultValues is the stored row; read as a plain record for the summary
   const values = record as Record<string, unknown>;
@@ -457,7 +458,7 @@ export function ProfileEntityCard<E extends AnyEntity>({
     const addable =
       !config.options?.displayValue &&
       isEmptyFieldValue(values[name]) &&
-      descriptor.fields[name]!.editableFor(viewerRole, 'edit');
+      descriptor.fields[name]!.editableFor(caller, 'edit', values);
     return [
       {
         label,
@@ -803,7 +804,8 @@ export interface ProfileTemplateProps {
  *    column, the card(s) across the other two, values as label / value rows, one quiet
  *    "Modifier" per card editing it in place; heading above the card below laptop width.
  *    Built-in identity (sign-in e-mail, password), security, subscription (each one the app
- *    turns off), then the app's sections (`children`)
+ *    turns off), « Connected agents » when the app has an MCP server (`ConnectedAgents`:
+ *    the AI agents the user allowed, each with [Disconnect]), then the app's sections (`children`)
  * 5. Danger zone — destructive outline: consequences in plain words and the delete
  *    button (then `ConfirmDeleteDialog` / `ReauthDialog`); once deleted, the home page
  * 6. Sign-out — the page's last line, a ghost button; signed out, the home page
@@ -997,6 +999,17 @@ export function ProfileTemplate({
                   {t('templates.profile.subscription.noPlan')}
                 </Text>
               )}
+            </ProfileSection>
+          )}
+
+          {/* The AI agents the user allowed, when the app has an MCP server (ConnectedAgents) */}
+          {hasAgentServer() && (
+            <ProfileSection
+              icon={Bot}
+              title={t('templates.connectedAgents.title')}
+              description={t('templates.connectedAgents.description')}
+            >
+              <ConnectedAgents />
             </ProfileSection>
           )}
 

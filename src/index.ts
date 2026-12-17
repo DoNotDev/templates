@@ -17,6 +17,7 @@ export * from './WhatsNewTemplate';
 export * from './DashboardTemplate';
 export * from './LoginTemplate';
 export * from './OAuthConsentTemplate';
+export * from './ConnectedAgents';
 export * from './AdminLandingTemplate';
 export * from './ProfileTemplate';
 export * from './SettingsTemplate';

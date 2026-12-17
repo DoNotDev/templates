@@ -32,13 +32,13 @@ import {
   Button,
   Skeleton,
 } from '@donotdev/components';
+import type { CardCoverImage } from '@donotdev/components';
 import {
   useTranslation,
   getListCardFieldNames,
   useBreakpoint,
 } from '@donotdev/core';
 import type { EntityCardListProps } from '@donotdev/core';
-import { Link } from '@donotdev/ui';
 
 import {
   isCrudModuleAvailable,
@@ -393,14 +393,10 @@ export function ProductCardListTemplate({
         ) : (
           <Grid cols={cols}>
             {data.map((item: Record<string, unknown>) => {
-              // Get image URL
-              // Backend optimizes picture fields for listCard: returns thumbUrl string directly
-              // If imageField is not in listCardFields, item[imageField] will be undefined
-              const imageValue = imageField ? item[imageField] : null;
-              const imageUrl: string | null =
-                typeof imageValue === 'string' && imageValue.length > 0
-                  ? imageValue
-                  : null;
+              // The first picture: a URL (Firebase list rows) or the full + thumbnail pair
+              const image = (
+                imageField ? [item[imageField]].flat()[0] : null
+              ) as CardCoverImage | null;
 
               // Build title from configured fields
               const titleParts = resolvedTitleFields
@@ -428,205 +424,167 @@ export function ProductCardListTemplate({
               const itemIsFavorite = isFavorite(item.id as string);
 
               const cardBody = (
-                <Stack direction="column">
-                  {/* Image with badge overlay */}
-                  {imageUrl && (
+                <Stack direction="column" gap="tight">
+                  {/* Title & Subtitle */}
+                  <div>
+                    <Text level="h4" style={{ margin: 0 }}>
+                      {itemTitle}
+                    </Text>
+                    {subtitle && (
+                      <Text
+                        level="small"
+                        variant="muted"
+                        style={{ marginTop: 'var(--gap-sm)' }}
+                      >
+                        {subtitle}
+                      </Text>
+                    )}
+                  </div>
+
+                  {/* Price */}
+                  {priceValue != null && priceFieldConfig && (
                     <div
                       style={{
-                        position: 'relative',
-                        width: '100%',
-                        aspectRatio: imageAspectRatio,
-                        overflow: 'hidden',
-                        borderRadius: 'var(--radius-md)',
-                        background: 'var(--muted)',
+                        fontSize: 'var(--font-size-2xl)',
+                        fontWeight: 700,
+                        color: 'var(--primary)',
                       }}
                     >
-                      <img
-                        src={imageUrl}
-                        alt={itemTitle}
-                        style={{
-                          width: '100%',
-                          height: '100%',
-                          objectFit: 'cover',
-                        }}
-                      />
-                      {/* Badge overlay - Top Right */}
-                      {badgeValue && (
-                        <div
-                          style={{
-                            position: 'absolute',
-                            top: 'var(--gap-sm)',
-                            insetInlineEnd: 'var(--gap-sm)',
-                          }}
-                        >
-                          <Badge variant={getBadgeVariant(badgeValue)}>
-                            {translateFieldLabel(
-                              String(badgeValue),
-                              entity.fields[resolvedBadgeField!],
-                              t
-                            )}
-                          </Badge>
-                        </div>
-                      )}
+                      {(() => {
+                        const priceDisplay = formatValue(
+                          priceValue,
+                          priceFieldConfig,
+                          t,
+                          { compact: true }
+                        );
+                        return typeof priceDisplay === 'string'
+                          ? priceDisplay
+                          : priceDisplay;
+                      })()}
                     </div>
                   )}
 
-                  {/* Content */}
-                  <Stack direction="column" gap="tight">
-                    {/* Title & Subtitle */}
-                    <div>
-                      <Text level="h4" style={{ margin: 0 }}>
-                        {itemTitle}
-                      </Text>
-                      {subtitle && (
-                        <Text
-                          level="small"
-                          variant="muted"
-                          style={{ marginTop: 'var(--gap-sm)' }}
-                        >
-                          {subtitle}
-                        </Text>
-                      )}
+                  {/* Spec pills */}
+                  {resolvedSpecsFields.length > 0 && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: 'var(--gap-sm)',
+                      }}
+                    >
+                      {resolvedSpecsFields.map((fieldName) => {
+                        const value = item[fieldName];
+                        if (value === undefined || value === null) return null;
+                        const fieldConfig = entity.fields[fieldName];
+                        const label = translateFieldLabel(
+                          fieldName,
+                          fieldConfig,
+                          t
+                        );
+
+                        // Format value using single source of truth
+                        const displayValue = fieldConfig
+                          ? formatValue(value, fieldConfig, t, {
+                              compact: true,
+                            })
+                          : String(value);
+
+                        return (
+                          <span
+                            key={fieldName}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 'var(--gap-sm)',
+                              padding: 'var(--gap-sm) var(--gap-sm)',
+                              background: 'var(--muted)',
+                              borderRadius: 'var(--radius-full)',
+                              fontSize: 'var(--font-size-sm)',
+                              color: 'var(--muted-foreground)',
+                            }}
+                          >
+                            {label}: {displayValue}
+                          </span>
+                        );
+                      })}
                     </div>
-
-                    {/* Price */}
-                    {priceValue != null && priceFieldConfig && (
-                      <div
-                        style={{
-                          fontSize: 'var(--font-size-2xl)',
-                          fontWeight: 700,
-                          color: 'var(--primary)',
-                        }}
-                      >
-                        {(() => {
-                          const priceDisplay = formatValue(
-                            priceValue,
-                            priceFieldConfig,
-                            t,
-                            { compact: true }
-                          );
-                          return typeof priceDisplay === 'string'
-                            ? priceDisplay
-                            : priceDisplay;
-                        })()}
-                      </div>
-                    )}
-
-                    {/* Spec pills */}
-                    {resolvedSpecsFields.length > 0 && (
-                      <div
-                        style={{
-                          display: 'flex',
-                          flexWrap: 'wrap',
-                          gap: 'var(--gap-sm)',
-                        }}
-                      >
-                        {resolvedSpecsFields.map((fieldName) => {
-                          const value = item[fieldName];
-                          if (value === undefined || value === null)
-                            return null;
-                          const fieldConfig = entity.fields[fieldName];
-                          const label = translateFieldLabel(
-                            fieldName,
-                            fieldConfig,
-                            t
-                          );
-
-                          // Format value using single source of truth
-                          const displayValue = fieldConfig
-                            ? formatValue(value, fieldConfig, t, {
-                                compact: true,
-                              })
-                            : String(value);
-
-                          return (
-                            <span
-                              key={fieldName}
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 'var(--gap-sm)',
-                                padding: 'var(--gap-sm) var(--gap-sm)',
-                                background: 'var(--muted)',
-                                borderRadius: 'var(--radius-full)',
-                                fontSize: 'var(--font-size-sm)',
-                                color: 'var(--muted-foreground)',
-                              }}
-                            >
-                              {label}: {displayValue}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </Stack>
+                  )}
                 </Stack>
               );
 
-              const cardStyle = {
-                transition: 'transform 0.2s ease, box-shadow 0.2s ease',
-              };
-
               return (
-                <div key={item.id as string} style={{ position: 'relative' }}>
-                  {onClick ? (
-                    <Card
-                      clickable
-                      onClick={() => onClick(item.id as string)}
-                      elevated
-                      style={cardStyle}
-                    >
-                      {cardBody}
-                    </Card>
-                  ) : (
-                    <Card asChild clickable elevated style={cardStyle}>
-                      <Link path={`${base}/${item.id}`}>{cardBody}</Link>
-                    </Card>
-                  )}
-                  {/* Heart Icon - sibling to Card to avoid invalid <button> inside <a> */}
-                  <button
-                    type="button"
-                    onClick={() => toggleFavorite(item.id as string)}
-                    style={{
-                      position: 'absolute',
-                      top: 'var(--gap-sm)',
-                      insetInlineStart: 'var(--gap-sm)',
-                      zIndex: 10,
-                      cursor: 'pointer',
-                      padding: 'var(--gap-sm)',
-                      borderRadius: 'var(--radius-full)',
-                      backgroundColor: 'rgba(255, 255, 255, 0.9)',
-                      backdropFilter: 'blur(4px)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      transition: 'background-color 0.2s',
-                      border: 'none',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor =
-                        'rgba(255, 255, 255, 1)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor =
-                        'rgba(255, 255, 255, 0.9)';
-                    }}
-                    aria-label={
-                      itemIsFavorite
-                        ? t('crud:favorites.remove')
-                        : t('crud:favorites.add')
-                    }
-                  >
-                    <Heart
-                      size={20}
-                      fill={itemIsFavorite ? '#ef4444' : '#ffffff'}
-                      stroke={itemIsFavorite ? '#ef4444' : '#ffffff'}
-                      style={{
-                        transition: 'fill 0.2s, stroke 0.2s',
+                <Card
+                  key={item.id as string}
+                  href={onClick ? undefined : `${base}/${item.id}`}
+                  onClick={
+                    onClick ? () => onClick(item.id as string) : undefined
+                  }
+                  elevated
+                  cover={{
+                    image,
+                    alt: itemTitle,
+                    aspect: imageAspectRatio,
+                    background: 'muted',
+                  }}
+                  topEnd={
+                    image && badgeValue ? (
+                      <Badge variant={getBadgeVariant(badgeValue)}>
+                        {translateFieldLabel(
+                          String(badgeValue),
+                          entity.fields[resolvedBadgeField!],
+                          t
+                        )}
+                      </Badge>
+                    ) : undefined
+                  }
+                  topStart={
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleFavorite(item.id as string);
                       }}
-                    />
-                  </button>
-                </div>
+                      style={{
+                        cursor: 'pointer',
+                        padding: 'var(--gap-sm)',
+                        borderRadius: 'var(--radius-full)',
+                        backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                        backdropFilter: 'blur(4px)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        transition: 'background-color 0.2s',
+                        border: 'none',
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.backgroundColor =
+                          'rgba(255, 255, 255, 1)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.backgroundColor =
+                          'rgba(255, 255, 255, 0.9)';
+                      }}
+                      aria-label={
+                        itemIsFavorite
+                          ? t('crud:favorites.remove')
+                          : t('crud:favorites.add')
+                      }
+                    >
+                      <Heart
+                        size={20}
+                        fill={itemIsFavorite ? '#ef4444' : '#ffffff'}
+                        stroke={itemIsFavorite ? '#ef4444' : '#ffffff'}
+                        style={{
+                          transition: 'fill 0.2s, stroke 0.2s',
+                        }}
+                      />
+                    </button>
+                  }
+                  aria-label={itemTitle}
+                >
+                  {cardBody}
+                </Card>
               );
             })}
           </Grid>

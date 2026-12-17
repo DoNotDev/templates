@@ -59,7 +59,7 @@ vi.mock('../crud/crudImports', () => ({
 vi.mock('@donotdev/ui', () => ({
   PageContainer: ({ children, variant }: { children?: ReactNode; variant?: string }) => <main data-variant={variant}>{children}</main>,
   useNavigate: () => state.navigate,
-  useAuthSafe: (key: string) => (key === 'userRole' ? state.userRole : null),
+  useCaller: () => ({ uid: 'u-1', role: state.userRole, tier: 'free', memberships: [] }),
   EntityFormRenderer: (props: Record<string, unknown> & { onSaved: () => void; onCancel: () => void }) => {
     state.formProps = props;
     return (

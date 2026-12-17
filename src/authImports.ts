@@ -2,9 +2,10 @@
 
 /**
  * @fileoverview Safe import hub for @donotdev/auth in templates
- * @description Single module-level import using the proven `import * as` pattern.
- * When auth is not installed, Vite aliases it to an empty module — all extractions
- * resolve to `undefined`. This is immutable: the decision is made once at module load.
+ * @description Single module-level NAMED import (never a namespace: it keeps the whole
+ * package in every first load). When auth is not installed, the bundler resolves it to a
+ * module whose names are `undefined` (`config/utils/optionalStandIns.js`). This is immutable:
+ * the decision is made once at module load.
  *
  * Components import from here instead of directly from '@donotdev/auth'.
  *
@@ -14,16 +15,18 @@
  * @author AMBROISE PARK Consulting
  */
 
-import * as authModule from '@donotdev/auth';
+import {
+  ConfirmDeleteDialog,
+  MultipleAuthProviders,
+  ReauthDialog,
+  useAuth,
+  useDeleteAccount,
+} from '@donotdev/auth';
 
-/** true when @donotdev/auth resolved with real exports */
-export const isAuthModuleAvailable = typeof authModule?.useAuth === 'function';
+export { isAuthModuleAvailable } from './authAvailable';
 
 // --- Hooks ---
-export const useAuth = authModule?.useAuth;
-export const useDeleteAccount = authModule?.useDeleteAccount;
+export { useAuth, useDeleteAccount };
 
 // --- Components ---
-export const MultipleAuthProviders = authModule?.MultipleAuthProviders;
-export const ConfirmDeleteDialog = authModule?.ConfirmDeleteDialog;
-export const ReauthDialog = authModule?.ReauthDialog;
+export { MultipleAuthProviders, ConfirmDeleteDialog, ReauthDialog };

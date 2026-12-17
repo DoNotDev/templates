@@ -2,9 +2,11 @@
 
 /**
  * @fileoverview Safe import hub for @donotdev/crud in templates
- * @description Single module-level import using the proven `import * as` pattern.
- * When crud is not installed, Vite aliases it to an empty module — all extractions
- * resolve to `undefined`. This is immutable: the decision is made once at module load.
+ * @description Single import of crud, by name: the bundler keeps only what is used (a
+ * namespace import kept the whole crud barrel, field editors included, in every first load).
+ * When crud is not installed, the framework resolves it to a stand-in exporting these names
+ * as `undefined` (Vite: `config/utils/optionalStandIns.js`, kept in step by `optionalStandIns.test.ts`;
+ * Next: `empty.cjs`). The decision is made once at module load.
  *
  * Components import from here instead of directly from '@donotdev/crud'.
  * Type-only imports (`import type`) can still go directly to '@donotdev/crud'.
@@ -15,27 +17,47 @@
  * @author AMBROISE PARK Consulting
  */
 
-import * as crudModule from '@donotdev/crud';
+import {
+  useCrud,
+  useCrudDoc,
+  useCrudList,
+  useCrudCardList,
+  useCrudFilters,
+  useCrudPageSize,
+  useEntityForm,
+  useEntityFavorites,
+  useRelatedItems,
+  EntityFilters,
+  FormFieldRenderer,
+  translateFieldLabel,
+  translateLabel,
+  formatValue,
+  matchesFilter,
+  getCrudService,
+  useReport,
+} from '@donotdev/crud';
 
-/** true when @donotdev/crud resolved with real exports */
-export const isCrudModuleAvailable = typeof crudModule?.useCrud === 'function';
+export { isCrudModuleAvailable } from './crudAvailable';
 
 // --- Hooks ---
-export const useCrud = crudModule?.useCrud;
-export const useCrudDoc = crudModule?.useCrudDoc;
-export const useCrudList = crudModule?.useCrudList;
-export const useCrudCardList = crudModule?.useCrudCardList;
-export const useCrudFilters = crudModule?.useCrudFilters;
-export const useEntityForm = crudModule?.useEntityForm;
-export const useEntityFavorites = crudModule?.useEntityFavorites;
-export const useRelatedItems = crudModule?.useRelatedItems;
+export {
+  useCrud,
+  useCrudDoc,
+  useCrudList,
+  useCrudCardList,
+  useCrudFilters,
+  useCrudPageSize,
+  useEntityForm,
+  useEntityFavorites,
+  useRelatedItems,
+  useReport,
+};
+
+// --- Service ---
+export { getCrudService };
 
 // --- Components ---
-export const EntityFilters = crudModule?.EntityFilters;
-export const FormFieldRenderer = crudModule?.FormFieldRenderer;
+export { EntityFilters, FormFieldRenderer };
 
 // --- Utils ---
-export const translateFieldLabel = crudModule?.translateFieldLabel;
-export const translateLabel = crudModule?.translateLabel;
-export const formatValue = crudModule?.formatValue;
-export const matchesFilter = crudModule?.matchesFilter;
+export { translateFieldLabel, translateLabel, formatValue, matchesFilter };

@@ -31,6 +31,7 @@ import {
   Skeleton,
   Badge,
 } from '@donotdev/components';
+import type { CardCoverImage } from '@donotdev/components';
 import {
   useTranslation,
   getListCardFieldNames,
@@ -56,7 +57,6 @@ function isSoldStatus(value: unknown): boolean {
     .replace(/[\s-]+/g, '_');
   return n === 'sold' || n === 'vendu';
 }
-import { Link } from '@donotdev/ui';
 
 import type { ReactElement } from 'react';
 
@@ -305,30 +305,23 @@ export function CarCardListTemplate({
           <Grid cols={cols}>
             {data.map((item: Record<string, unknown>) => {
               if (item == null) return null;
-              const imageValue = item[imageField];
-              const imageUrl: string | null =
-                typeof imageValue === 'string' ? imageValue : null;
+              // The first picture: a URL (Firebase list rows) or the full + thumbnail pair
+              const image = [
+                item[imageField],
+              ].flat()[0] as CardCoverImage | null;
 
               const make = item[makeField] as string | null | undefined;
               const model = item[modelField] as string | null | undefined;
               const mileage = item[mileageField] as
-                | number
-                | string
-                | null
-                | undefined;
+                number | string | null | undefined;
               const year = item[yearField] as
-                | string
-                | number
-                | null
-                | undefined;
+                string | number | null | undefined;
               const transmission = item[transmissionField];
               const fuelType = item[fuelTypeField];
               const priceValue = item[priceField];
               const priceFieldConfig = entity.fields[priceField] ?? undefined;
               const subtitle = item[subtitleField ?? 'variant'] as
-                | string
-                | null
-                | undefined;
+                string | null | undefined;
 
               const statusRaw = item[resolvedStatusField];
               const statusFieldConfig = entity.fields[resolvedStatusField];
@@ -372,56 +365,11 @@ export function CarCardListTemplate({
 
               const cardBody = (
                 <>
-                  {/* Image - flush with card, no padding */}
-                  {imageUrl && (
-                    <div
-                      style={{
-                        position: 'relative',
-                        width: '100%',
-                        aspectRatio: imageAspectRatio,
-                        overflow: 'hidden',
-                      }}
-                    >
-                      <img
-                        src={imageUrl}
-                        alt={title || entityName}
-                        style={{
-                          width: '100%',
-                          height: '100%',
-                          objectFit: 'cover',
-                        }}
-                      />
-                      {showSoldOverlay && (
-                        <div
-                          style={{
-                            position: 'absolute',
-                            top: 'var(--gap-sm)',
-                            insetInlineStart: 'var(--gap-sm)',
-                            zIndex: 2,
-                          }}
-                        >
-                          <Badge variant="destructive">{soldLabel}</Badge>
-                        </div>
-                      )}
-                    </div>
+                  {!image && showSoldOverlay && (
+                    <Badge variant="destructive">{soldLabel}</Badge>
                   )}
 
-                  {!imageUrl && showSoldOverlay && (
-                    <div
-                      style={{
-                        padding: 'var(--gap-sm) var(--gap-md) 0',
-                      }}
-                    >
-                      <Badge variant="destructive">{soldLabel}</Badge>
-                    </div>
-                  )}
-
-                  {/* Content - with padding */}
-                  <Stack
-                    direction="column"
-                    gap="tight"
-                    style={{ padding: 'var(--gap-md)' }}
-                  >
+                  <Stack direction="column" gap="tight">
                     {/* Title: Make/Model */}
                     {title && (
                       <Text level="h4" weight="semibold">
@@ -545,65 +493,64 @@ export function CarCardListTemplate({
                 </>
               );
 
-              const cardStyle = {
-                position: 'relative' as const,
-                padding: 0,
-                overflow: 'hidden',
-              };
-
               return (
-                <div key={item.id as string} style={{ position: 'relative' }}>
-                  {onClick ? (
-                    <Card
-                      clickable
-                      onClick={() => onClick(item.id as string)}
-                      elevated
-                      style={cardStyle}
-                    >
-                      {cardBody}
-                    </Card>
-                  ) : (
-                    <Card asChild clickable elevated style={cardStyle}>
-                      <Link path={`${base}/${item.id}`}>{cardBody}</Link>
-                    </Card>
-                  )}
-                  {/* Heart Icon - sibling to Card to avoid invalid <button> inside <a> */}
-                  <button
-                    type="button"
-                    onClick={() => toggleFavorite(item.id as string)}
-                    style={{
-                      position: 'absolute',
-                      top: 'var(--gap-sm)',
-                      insetInlineEnd: 'var(--gap-sm)',
-                      zIndex: 10,
-                      cursor: 'pointer',
-                      padding: 'var(--gap-sm)',
-                      borderRadius: 'var(--radius-full)',
-                      backgroundColor: 'transparent',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      border: 'none',
-                    }}
-                    aria-label={
-                      itemIsFavorite
-                        ? tCrud('favorites.remove')
-                        : tCrud('favorites.add')
-                    }
-                  >
-                    <Heart
-                      fill={itemIsFavorite ? '#ef4444' : '#ffffff'}
-                      stroke={
-                        itemIsFavorite ? '#ef4444' : 'var(--muted-foreground)'
-                      }
-                      style={{
-                        width: 'var(--icon-md)',
-                        height: 'var(--icon-md)',
-                        transition: 'fill 0.2s, stroke 0.2s',
+                <Card
+                  key={item.id as string}
+                  href={onClick ? undefined : `${base}/${item.id}`}
+                  onClick={
+                    onClick ? () => onClick(item.id as string) : undefined
+                  }
+                  elevated
+                  cover={{
+                    image,
+                    alt: title || entityName,
+                    aspect: imageAspectRatio,
+                  }}
+                  topStart={
+                    image && showSoldOverlay ? (
+                      <Badge variant="destructive">{soldLabel}</Badge>
+                    ) : undefined
+                  }
+                  topEnd={
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleFavorite(item.id as string);
                       }}
-                    />
-                  </button>
-                </div>
+                      style={{
+                        cursor: 'pointer',
+                        padding: 'var(--gap-sm)',
+                        borderRadius: 'var(--radius-full)',
+                        backgroundColor: 'transparent',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        border: 'none',
+                      }}
+                      aria-label={
+                        itemIsFavorite
+                          ? tCrud('favorites.remove')
+                          : tCrud('favorites.add')
+                      }
+                    >
+                      <Heart
+                        fill={itemIsFavorite ? '#ef4444' : '#ffffff'}
+                        stroke={
+                          itemIsFavorite ? '#ef4444' : 'var(--muted-foreground)'
+                        }
+                        style={{
+                          width: 'var(--icon-md)',
+                          height: 'var(--icon-md)',
+                          transition: 'fill 0.2s, stroke 0.2s',
+                        }}
+                      />
+                    </button>
+                  }
+                  aria-label={title || entityName}
+                >
+                  {cardBody}
+                </Card>
               );
             })}
           </Grid>
