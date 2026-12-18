@@ -6,7 +6,7 @@
  * @description The list shown (a welcome variant's or the scope's: the draft's replacement, else
  * the code's; an entry's: its own): each button's label, where it leads, a broken target flagged;
  * up / down to reorder, remove; « Add a button » picks a target among the app's capabilities the
- * chat offers (`botCapabilities`, API-only ones left out: `api`) and its guided entries (a `faq`
+ * chat offers as buttons (`botCapabilities`, `offeredOn`) and its guided entries (a `faq`
  * button opening that entry). « Save buttons » writes the list: a welcome variant's or the
  * scope's in the draft (`useBotConsole().save` `welcomeEdit` / `scope`; « Use the code's
  * buttons » removes the draft's replacement), an editor entry's at once (its `ai_faq_entries`
@@ -37,8 +37,7 @@ import type {
 import { CrudLoadError } from '@donotdev/ui';
 
 import { useCrud, useCrudList } from '../crud/crudImports';
-import { aiFaqEntryEntity } from './aiImports';
-import { ConsoleRefusal, useBotCapabilityList, useBotConsole, useConsoleInvalidate } from './BotConsole';
+import { ConsoleRefusal, useBotCapabilityList, useBotConsole, useConsoleInvalidate, useConsoleTarget } from './BotConsole';
 import { buttonsChanged, draftButtons, entriesByKey, moveItem, toAction } from './consoleModel';
 
 /** Whose buttons: a welcome variant's or the scope's (in the draft, with their layers), or an editor entry's. */
@@ -124,6 +123,7 @@ function EntryButtons({ owner, script }: { owner: Extract<ButtonsOwner, { kind: 
   const { t } = useTranslation('ai');
   const { t: tCrud } = useTranslation('crud');
   const { bot } = useBotConsole();
+  const { aiFaqEntryEntity } = useConsoleTarget().entities;
   const { entry } = owner;
   const rows = useCrudList(aiFaqEntryEntity, {
     queryOptions: {
@@ -192,8 +192,7 @@ function ButtonsEditor({
   const entries = entriesByKey(script.entries, language);
   const targets: Target[] = [
     ...capabilities
-      // a button is the chat's: an API-only capability is never one
-      .filter((cap) => cap.name !== FAQ_CAPABILITY && !cap.api)
+      .filter((cap) => cap.name !== FAQ_CAPABILITY && cap.offeredOn.includes('button'))
       .map((cap) => ({ value: `c:${cap.name}`, label: cap.title, action: { name: cap.name } })),
     ...[...entries.values()].map(({ entry }) => ({
       value: `e:${entry.key}`,

@@ -1,5 +1,17 @@
 # @donotdev/templates
 
+## Unreleased
+
+### Minor Changes
+
+- **`ChatbotConsoleTemplate` and its sections take `entities`:** a tenant app's (`tenantAIEntities`). The console then calls that tenant's functions. Nothing changes without it.
+
+## 0.5.1
+
+### Breaking Changes
+
+- **Chatbot console, Actions:** « Where » lists each place a capability is offered on (chat, button, API, MCP), in the list and in its panel, from the row's `offeredOn`; the button pickers propose only what is offered as a button. `capabilityChannels` and `CapabilityChannel` are removed. Migration: the console and the `ai-admin` function on the same version.
+
 ## 0.5.0
 
 ### Patch Changes

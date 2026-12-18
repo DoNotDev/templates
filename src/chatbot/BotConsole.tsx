@@ -31,6 +31,7 @@ import * as v from 'valibot';
 import { Stack, Text } from '@donotdev/components';
 import {
   AI_ADMIN_FUNCTION,
+  AI_ROUTE,
   BotSettingsSchema,
   DEFAULT_BOT_SETTINGS,
   generateUUID,
@@ -54,7 +55,8 @@ import type {
 } from '@donotdev/core';
 
 import { getCrudService, useCrud, useCrudList } from '../crud/crudImports';
-import { aiBotEntity, aiBotVersionEntity } from './aiImports';
+import { aiConsoleEntities } from './aiImports';
+import type { AIConsoleEntities } from './aiImports';
 import { applyDraftEdits } from './consoleModel';
 import type { ChatbotConsoleSection } from './consoleModel';
 
@@ -70,12 +72,36 @@ export class ConsoleRefusal extends Error {
   }
 }
 
-/** First segment of every admin-function query key (`['ai-admin', operation, args, language]`). */
+/** First segment of every admin-function query key (`['ai-admin', adminFunction, operation, args, language]`). */
 export const AI_ADMIN_QUERY = 'ai-admin';
+
+/** The server side the console talks to: the app's own bot, or one tenant's. */
+export interface ConsoleTarget {
+  /** The admin function: `ai-admin`, or a tenant's `ai-admin/<tenantId>`. */
+  adminFunction: string;
+  /** The `ai_*` entities read and written. */
+  entities: AIConsoleEntities;
+}
+
+// outside a console (`ChatbotReport`): the app's own bot
+const ConsoleTargetContext = createContext<ConsoleTarget>({
+  adminFunction: AI_ADMIN_FUNCTION,
+  entities: aiConsoleEntities,
+});
+
+/**
+ * The admin function and the entities of the console above, or the app's own outside a console.
+ *
+ * @returns The target
+ */
+export function useConsoleTarget(): ConsoleTarget {
+  return useContext(ConsoleTargetContext);
+}
 
 /**
  * Calls one operation of the admin function and returns its structured content.
  *
+ * @param adminFunction - The admin function (`useConsoleTarget`)
  * @param operation - The operation (`AI_ADMIN_OPERATIONS`)
  * @param args - Its arguments
  * @param language - The language its texts are rendered in
@@ -85,25 +111,26 @@ export const AI_ADMIN_QUERY = 'ai-admin';
  * @throws {Error} When it did not complete otherwise
  */
 export async function callAIAdmin<T>(
+  adminFunction: string,
   operation: AIAdminOperationName,
   args: Readonly<Record<string, unknown>>,
   language: string,
   idempotencyKey?: string
 ): Promise<T> {
   const answer = await getProvider('callable').call<AIAdminCall, CapabilityResult>(
-    `${AI_ADMIN_FUNCTION}/${operation}`,
+    `${adminFunction}/${operation}`,
     { language, arguments: { ...args } },
     idempotencyKey === undefined ? undefined : { idempotencyKey }
   );
   if (answer.resultType === 'complete' && 'isError' in answer) throw new ConsoleRefusal(answer.issues);
-  if (answer.resultType !== 'complete') throw new Error(`[templates] ${AI_ADMIN_FUNCTION}/${operation} did not complete`);
+  if (answer.resultType !== 'complete') throw new Error(`[templates] ${adminFunction}/${operation} did not complete`);
   // why: the server validated the content against the operation's output schema
   return answer.structuredContent as T;
 }
 
 /**
  * Reads one operation of the admin function through the query layer: cached under
- * `['ai-admin', operation, args, language]`, read again after any console write.
+ * `['ai-admin', adminFunction, operation, args, language]`, read again after any console write.
  *
  * @param operation - A read operation
  * @param args - Its arguments (part of the key)
@@ -117,9 +144,10 @@ export function useAIAdmin<T>(
   options: { enabled?: boolean; keepPrevious?: boolean } = {}
 ) {
   const { language } = useTranslation('ai');
+  const { adminFunction } = useConsoleTarget();
   return useQuery<T>({
-    queryKey: [AI_ADMIN_QUERY, operation, args, language],
-    queryFn: () => callAIAdmin<T>(operation, args, language),
+    queryKey: [AI_ADMIN_QUERY, adminFunction, operation, args, language],
+    queryFn: () => callAIAdmin<T>(adminFunction, operation, args, language),
     enabled: options.enabled ?? true,
     // keepPrevious: the previous answer stays while new arguments load; else no placeholder
     placeholderData: (previous) => (options.keepPrevious ? previous : undefined),
@@ -155,10 +183,11 @@ export function useAIAdminWrite<TArgs extends object, T>(
   collections: readonly string[] = []
 ) {
   const { language } = useTranslation('ai');
+  const { adminFunction } = useConsoleTarget();
   const invalidate = useConsoleInvalidate();
   return useMutation<T, Error, TArgs>({
     // the input's own fields as the call's arguments (an interface has no index signature)
-    mutationFn: (args) => callAIAdmin<T>(operation, Object.fromEntries(Object.entries(args)), language, generateUUID()),
+    mutationFn: (args) => callAIAdmin<T>(adminFunction, operation, Object.fromEntries(Object.entries(args)), language, generateUUID()),
     retry: false,
     onSuccess: () => invalidate(collections),
   });
@@ -178,8 +207,8 @@ export interface BotSettingsState {
 export interface BotConsoleValue {
   /** The bot (`AIDefinition.bot`): its `ai_*` rows. */
   bot: string;
-  /** The deployed `ai` function (undefined: `AI_ROUTE.FUNCTION`): the test pane's own transport. */
-  functionName: string | undefined;
+  /** The `ai` function of this bot (`ai`, or a tenant's `ai/<tenantId>`): the test pane's own transport. */
+  functionName: string;
   /** The draft and the published settings; null until read. */
   settings: BotSettingsState | null;
   /** The settings' first read. */
@@ -211,21 +240,39 @@ export interface BotConsoleValue {
 const BotConsoleContext = createContext<BotConsoleValue | null>(null);
 
 /**
- * Opens a console section (with URL parameters), when the section renders in the console;
- * `href` is the section's address, for a link.
+ * Opens a console section (with URL parameters); `href` is the section's address, for a link,
+ * undefined when the section has no place (a section alone whose app gave no page for it):
+ * then nothing links to it.
  */
 export interface ConsoleGo {
   (section: ChatbotConsoleSection, params?: Readonly<Record<string, string>>): void;
-  href(section: ChatbotConsoleSection, params?: Readonly<Record<string, string>>): string;
+  href(section: ChatbotConsoleSection, params?: Readonly<Record<string, string>>): string | undefined;
+}
+
+/**
+ * The console navigation over an address rule: opening a section goes to its address, if it has one.
+ *
+ * @param href - The address of a section with its parameters, undefined when it has none
+ * @param navigate - The router's navigation
+ * @returns The navigation
+ */
+export function consoleGo(href: ConsoleGo['href'], navigate: (path: string) => void): ConsoleGo {
+  return Object.assign(
+    (section: ChatbotConsoleSection, params?: Readonly<Record<string, string>>) => {
+      const target = href(section, params);
+      if (target !== undefined) navigate(target);
+    },
+    { href }
+  );
 }
 
 const ConsoleNavContext = createContext<ConsoleGo | null>(null);
 
-/** The console's navigation, for a section linking to another; null outside the console. */
+/** The navigation between sections: the console's, or the app's pages of the sections alone. */
 export const ConsoleNavProvider = ConsoleNavContext.Provider;
 
 /**
- * Opens another console section; null when the section renders alone.
+ * Opens another console section; null outside a console or a section's scope.
  *
  * @returns The navigation, or null
  */
@@ -255,21 +302,39 @@ export function useInsideBotConsole(): boolean {
 }
 
 /**
- * The console's state for the sections under it (see the file description).
+ * The console's state for the sections under it (see the file description). Entities with a scope
+ * (`tenantAIEntities`) are a tenant app's: its functions are reached under the bot's id.
  *
- * @param props - The bot, the deployed `ai` function (default `AI_ROUTE.FUNCTION`), the sections
+ * @param props - The bot, the deployed `ai` function's name, without a tenant
+ *   (default `AI_ROUTE.FUNCTION`), the entities
+ *   (default: the framework's own), the sections
  * @returns The provider
  */
 export function BotConsoleProvider({
   bot,
-  functionName,
+  functionName = AI_ROUTE.FUNCTION,
+  entities = aiConsoleEntities,
   children,
 }: {
   bot: string;
   functionName?: string;
+  entities?: AIConsoleEntities;
   children: ReactNode;
 }) {
+  const path = entities.aiBotEntity.scope ? `/${bot}` : '';
+  return (
+    <ConsoleTargetContext.Provider value={{ adminFunction: `${AI_ADMIN_FUNCTION}${path}`, entities }}>
+      <BotConsoleState bot={bot} functionName={`${functionName}${path}`}>
+        {children}
+      </BotConsoleState>
+    </ConsoleTargetContext.Provider>
+  );
+}
+
+/** The bot's settings and their writes, for the sections under it. */
+function BotConsoleState({ bot, functionName, children }: { bot: string; functionName: string; children: ReactNode }) {
   const { t } = useTranslation('crud');
+  const { aiBotEntity, aiBotVersionEntity } = useConsoleTarget().entities;
   const rows = useCrudList(aiBotEntity, {
     queryOptions: { where: [{ field: 'bot', operator: '==', value: bot }] },
     pagination: 'client',
@@ -349,18 +414,19 @@ export interface BotCapabilityPages {
  * The query key of {@link useBotCapabilityPages}: a section reads the pages it showed before from
  * the cache (a failed « Load more » keeps them).
  *
+ * @param adminFunction - The admin function (`useConsoleTarget`)
  * @param days - The period of the use counts
  * @param pages - How many pages; null: every page
  * @param language - The admin's language
  * @returns The key
  */
-export function botCapabilityPagesKey(days: number, pages: number | null, language: string) {
-  return [AI_ADMIN_QUERY, 'botCapabilities', { days, pages }, language] as const;
+export function botCapabilityPagesKey(adminFunction: string, days: number, pages: number | null, language: string) {
+  return [AI_ADMIN_QUERY, adminFunction, 'botCapabilities', { days, pages }, language] as const;
 }
 
 /**
  * The first `pages` pages of `botCapabilities` over `days` (every page: `pages` null), as one
- * query of the admin function (key `['ai-admin', 'botCapabilities', { days, pages }, language]`:
+ * query of the admin function (key {@link botCapabilityPagesKey}:
  * read again after any console write). A new period or one more page keeps the rows read so far
  * on screen while it loads.
  *
@@ -370,13 +436,15 @@ export function botCapabilityPagesKey(days: number, pages: number | null, langua
  */
 export function useBotCapabilityPages(days: number, pages: number | null) {
   const { language } = useTranslation('ai');
+  const { adminFunction } = useConsoleTarget();
   return useQuery<BotCapabilityPages>({
-    queryKey: botCapabilityPagesKey(days, pages, language),
+    queryKey: botCapabilityPagesKey(adminFunction, days, pages, language),
     queryFn: async () => {
       const capabilities: BotCapabilityRow[] = [];
       let after: string | null = null;
       for (let read = 1; ; read += 1) {
         const page: BotCapabilitiesPage = await callAIAdmin<BotCapabilitiesPage>(
+          adminFunction,
           'botCapabilities',
           { days, limit: CAPABILITIES_PAGE, ...(after ? { startAfter: after } : {}) },
           language

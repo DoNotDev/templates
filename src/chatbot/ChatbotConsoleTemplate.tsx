@@ -15,9 +15,10 @@
  * wording, default and override), Capabilities (on, off, approval), Test (the real widget as a
  * persona, on the draft or the published settings, beside each turn's debug; its own chunk),
  * History (published versions, what each changes, restore into the draft). The open section
- * is in the URL (`?section=`); on a phone the side list is a select above the section. Each
- * section is also exported alone (`ChatbotOverviewSection`...). Needs `@donotdev/ai`; without it
- * the disabled-feature notice.
+ * is in the URL (`?section=`); on a phone the side list is a select above the section. The
+ * console is one assembly of the standalone sections (`ChatbotOverviewSection`...): an app that
+ * gives each its own page (`paths` linking them) uses those instead. Needs `@donotdev/ai`;
+ * without it the disabled-feature notice.
  *
  * @version 0.2.0
  * @since 0.5.0
@@ -42,8 +43,8 @@ import type { ResponsiveTemplate } from '@donotdev/components';
 import { useBreakpoint, useTranslation } from '@donotdev/core';
 import { CrudLoadError, Link, useLocation, useNavigate, useSearchParams } from '@donotdev/ui';
 
-import { BotConsoleProvider, ConsoleNavProvider, useBotCapabilityList, useBotConsole } from './BotConsole';
-import type { ConsoleGo } from './BotConsole';
+import type { AIConsoleEntities } from './aiImports';
+import { BotConsoleProvider, ConsoleNavProvider, consoleGo, useBotCapabilityList, useBotConsole } from './BotConsole';
 import { ChatbotCapabilitiesSection } from './ChatbotCapabilitiesSection';
 import { ChatbotHistorySection } from './ChatbotHistorySection';
 import { ChatbotInboxSection } from './ChatbotInboxSection';
@@ -97,6 +98,12 @@ export interface ChatbotConsoleTemplateProps {
   sections?: readonly ChatbotConsoleSection[];
   /** The deployed `ai` function. Default: `AI_ROUTE.FUNCTION`. */
   functionName?: string;
+  /**
+   * The `ai_*` entities. Default: the framework's own (one bot, the app's admins). An app with one
+   * bot per tenant gives its `tenantAIEntities`: the console then calls that tenant's functions
+   * (`ai/<bot>`, `ai-admin/<bot>`) and the tenant's members may use it on their own bot.
+   */
+  entities?: AIConsoleEntities;
 }
 
 /**
@@ -121,16 +128,23 @@ export interface ChatbotConsoleTemplateProps {
  * }
  * ```
  *
- * @param props - Bot, sections, function name
+ * @example
+ * ```tsx
+ * // one bot per tenant: the open tenant's (its members, or the app's admins)
+ * <ChatbotConsoleTemplate bot={tenantId} entities={tenantEntities} />
+ * ```
+ *
+ * @param props - Bot, sections, function name, entities
  * @returns The page's Section
  */
 export function ChatbotConsoleTemplate({
   bot,
   sections = CHATBOT_CONSOLE_SECTIONS,
   functionName,
+  entities,
 }: ChatbotConsoleTemplateProps) {
   return (
-    <BotConsoleProvider bot={bot} functionName={functionName}>
+    <BotConsoleProvider bot={bot} functionName={functionName} entities={entities}>
       <Console sections={sections} />
     </BotConsoleProvider>
   );
@@ -169,14 +183,14 @@ function Console({ sections }: { sections: readonly ChatbotConsoleSection[] }) {
   // a section's own parameters (inbox tab, texts filters) do not follow to another section
   const href = (section: ChatbotConsoleSection, params: Readonly<Record<string, string>> = {}) =>
     `${pathname}?${new URLSearchParams({ [SECTION_QUERY]: section, ...params }).toString()}`;
-  const go: ConsoleGo = Object.assign((section: ChatbotConsoleSection, params?: Readonly<Record<string, string>>) => navigate(href(section, params)), { href });
+  const go = consoleGo(href, navigate);
   const View = SECTION_VIEWS[open];
 
   return (
     <ConsoleNavProvider value={go}>
       <Section textAlign="start">
         <Stack gap="large">
-          <DraftBar onIssue={(section) => go(section)} />
+          <DraftBar />
           <Grid cols={CONSOLE_COLS} areas={CONSOLE_AREAS} gap="large" align="start">
             <GridArea name="nav" overflow="visible">
               {phone ? (

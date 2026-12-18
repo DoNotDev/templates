@@ -31,12 +31,12 @@ const ChatbotTestPane = lazy(() => import('./ChatbotTestPane'));
  * the debug of each turn. In `ChatbotConsoleTemplate`, or alone on an admin page. Renders only
  * for a tester (`botCapabilities`' `canTest`; nothing otherwise, and until known).
  *
- * @param props - The bot and the `ai` function when alone
+ * @param props - When alone: the bot, the `ai` function, the entities, the sections' pages
  * @returns The section
  */
-export function ChatbotTestSection({ bot, functionName }: ChatbotSectionProps) {
+export function ChatbotTestSection(props: ChatbotSectionProps) {
   return (
-    <ConsoleScope bot={bot} functionName={functionName}>
+    <ConsoleScope {...props}>
       <Test />
     </ConsoleScope>
   );

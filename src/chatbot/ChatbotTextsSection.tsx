@@ -82,12 +82,12 @@ interface GridRow {
  * Every text key with its default and overrides, edited in the draft. In
  * `ChatbotConsoleTemplate`, or alone on an admin page.
  *
- * @param props - The bot and the `ai` function when alone
+ * @param props - When alone: the bot, the `ai` function, the entities, the sections' pages
  * @returns The section
  */
-export function ChatbotTextsSection({ bot, functionName }: ChatbotSectionProps) {
+export function ChatbotTextsSection(props: ChatbotSectionProps) {
   return (
-    <ConsoleScope bot={bot} functionName={functionName}>
+    <ConsoleScope {...props}>
       <Texts />
     </ConsoleScope>
   );

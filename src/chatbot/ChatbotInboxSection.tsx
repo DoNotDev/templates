@@ -66,14 +66,8 @@ import type {
 import { CrudLoadError, EntityFormRenderer, useLocation, useNavigate, useSearchParams } from '@donotdev/ui';
 
 import { formatValue, getCrudService, useCrud, useCrudDoc, useCrudList, useCrudPageSize, useReport } from '../crud/crudImports';
-import {
-  aiConversationView,
-  aiFaqEntryEntity,
-  aiReportEntity,
-  aiTaskEntity,
-  aiTurnEntity,
-  ChatTranscript,
-} from './aiImports';
+import { aiConversationView, ChatTranscript } from './aiImports';
+import type { AIConsoleEntities } from './aiImports';
 import {
   ConsoleHeading,
   ConsoleRefusal,
@@ -81,6 +75,7 @@ import {
   useBotCapabilityList,
   useBotConsole,
   useConsoleInvalidate,
+  useConsoleTarget,
 } from './BotConsole';
 import {
   activeFilters,
@@ -138,6 +133,7 @@ function useTitleOf(): TitleOf {
  */
 function useWaitingTasks(contextId?: string) {
   const { bot } = useBotConsole();
+  const { aiTaskEntity } = useConsoleTarget().entities;
   // one instant per mount: the query stays the same key while shown (a request expiring meanwhile is the server's to refuse)
   const [now] = useState(() => new Date().toISOString());
   const where: QueryWhereClause[] = [
@@ -157,12 +153,12 @@ function useWaitingTasks(contextId?: string) {
  * The bot's conversations, each as the visitor saw it, with its reports and approvals. In
  * `ChatbotConsoleTemplate`, or alone on an admin page.
  *
- * @param props - The bot and the `ai` function when alone
+ * @param props - When alone: the bot, the `ai` function, the entities, the sections' pages
  * @returns The section
  */
-export function ChatbotInboxSection({ bot, functionName }: ChatbotSectionProps) {
+export function ChatbotInboxSection(props: ChatbotSectionProps) {
   return (
-    <ConsoleScope bot={bot} functionName={functionName}>
+    <ConsoleScope {...props}>
       <Inbox />
     </ConsoleScope>
   );
@@ -452,6 +448,7 @@ function ConversationPane({
   const capabilities = useBotCapabilityList();
   const titleOf = useTitleOf();
   const invalidate = useConsoleInvalidate();
+  const { aiFaqEntryEntity, aiReportEntity, aiTurnEntity } = useConsoleTarget().entities;
   const turns = useCrudList(aiTurnEntity, {
     queryOptions: {
       where: [
@@ -575,7 +572,7 @@ function ConversationPane({
 }
 
 /** An `ai_reports` row, as its CRUD reads it. */
-type ReportItem = InferEntityRow<typeof aiReportEntity>;
+type ReportItem = InferEntityRow<AIConsoleEntities['aiReportEntity']>;
 
 /** Props of {@link ChatbotReport}. */
 export interface ChatbotReportProps {
@@ -593,6 +590,7 @@ export interface ChatbotReportProps {
  */
 export function ChatbotReport({ reportId }: ChatbotReportProps) {
   const { t } = useTranslation('ai');
+  const { aiReportEntity } = useConsoleTarget().entities;
   const report = useCrudDoc(aiReportEntity, reportId);
   if (report.error) {
     return <CrudLoadError error={report.error} entity={t('capability.reports.title')} onRetry={report.refresh} />;
@@ -607,6 +605,7 @@ function ReportCard({ report }: { report: ReportItem }) {
   const bot = useBotCapabilityList().data;
   // « Reply » only when the app configured `reportReply` (its report mail)
   const canReply = bot?.canReply === true;
+  const { aiReportEntity } = useConsoleTarget().entities;
   const reply = useAIAdminWrite<{ reportId: string; text: string }, ReportReplied>('reportReply', [
     aiReportEntity.collection,
   ]);
@@ -691,7 +690,7 @@ function ReportCard({ report }: { report: ReportItem }) {
 }
 
 /** An `ai_tasks` row, as its CRUD reads it. */
-type TaskItem = InferEntityRow<typeof aiTaskEntity>;
+type TaskItem = InferEntityRow<AIConsoleEntities['aiTaskEntity']>;
 
 /** A request waiting for approval: what will run, approve or refuse. */
 function ApprovalCard({
@@ -707,6 +706,7 @@ function ApprovalCard({
   onOpen?: () => void;
 }) {
   const { t, language } = useTranslation('ai');
+  const { aiTaskEntity } = useConsoleTarget().entities;
   const approve = useAIAdminWrite<{ taskId: string }, ApprovalSettled>('approve', [aiTaskEntity.collection]);
   const refuse = useAIAdminWrite<{ taskId: string }, ApprovalSettled>('refuse', [aiTaskEntity.collection]);
   const [issues, setIssues] = useState<readonly CapabilityIssue[]>([]);

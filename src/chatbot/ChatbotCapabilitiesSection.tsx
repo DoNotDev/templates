@@ -59,6 +59,7 @@ import {
   useBotCapabilityPages,
   useBotConsole,
   useConsoleNav,
+  useConsoleTarget,
 } from './BotConsole';
 import type { BotCapabilityPages } from './BotConsole';
 import { PeriodSelect } from './ChatbotOverviewSection';
@@ -66,7 +67,6 @@ import { ConsoleScope } from './ConsoleScope';
 import type { ChatbotSectionProps } from './ConsoleScope';
 import {
   audienceSummary,
-  capabilityChannels,
   capabilityGroups,
   capabilityKind,
   CAPABILITY_VERBS,
@@ -86,12 +86,12 @@ const KIND_BADGE = { read: 'muted', write: 'warning', destructive: 'destructive'
  * What the bot and the API can do, switched in the draft. In `ChatbotConsoleTemplate`, or alone
  * on an admin page.
  *
- * @param props - The bot and the `ai` function when alone
+ * @param props - When alone: the bot, the `ai` function, the entities, the sections' pages
  * @returns The section
  */
-export function ChatbotCapabilitiesSection({ bot, functionName }: ChatbotSectionProps) {
+export function ChatbotCapabilitiesSection(props: ChatbotSectionProps) {
   return (
-    <ConsoleScope bot={bot} functionName={functionName}>
+    <ConsoleScope {...props}>
       <Capabilities />
     </ConsoleScope>
   );
@@ -101,6 +101,7 @@ function Capabilities() {
   const { t, language } = useTranslation('ai');
   const queryClient = useQueryClient();
   const { save } = useBotConsole();
+  const { adminFunction } = useConsoleTarget();
   const [days, setDays] = useState<number>(DEFAULT_PERIOD);
   const [pages, setPages] = useState(1);
   const list = useBotCapabilityPages(days, pages);
@@ -111,7 +112,7 @@ function Capabilities() {
   // a failed « Load more »: the pages already read stay (cached), the error with them
   const earlier =
     list.error && pages > 1
-      ? queryClient.getQueryData<BotCapabilityPages>(botCapabilityPagesKey(days, pages - 1, language))
+      ? queryClient.getQueryData<BotCapabilityPages>(botCapabilityPagesKey(adminFunction, days, pages - 1, language))
       : undefined;
   const data = list.data ?? earlier;
   const rows = data?.capabilities ?? [];
@@ -201,17 +202,6 @@ function Capabilities() {
           {t('chatbotAdmin.console.capabilities.errors', { count: errors })}
         </Text>
       ) : null}
-    </Stack>
-  );
-
-  /** Where a capability is offered, one outline badge per channel. */
-  const channels = (row: BotCapabilityRow) => (
-    <Stack direction="row" gap="tight" wrap="wrap" align="center">
-      {capabilityChannels(row).map((channel) => (
-        <Badge key={channel} as="span" variant="outline">
-          {t(`chatbotAdmin.console.capabilities.channel.${channel}`)}
-        </Badge>
-      ))}
     </Stack>
   );
 
@@ -334,7 +324,7 @@ function Capabilities() {
       key: 'where',
       title: t('chatbotAdmin.console.capabilities.columns.where'),
       sortable: false,
-      render: (_value, row) => channels(row),
+      render: (_value, row) => <OfferedOn row={row} />,
     },
     {
       key: 'audiences',
@@ -472,9 +462,23 @@ function Audiences({ summary, personas }: { summary: AudienceSummary; personas: 
   );
 }
 
+/** Where a capability is offered, one outline badge per place. */
+function OfferedOn({ row }: { row: BotCapabilityRow }) {
+  const { t } = useTranslation('ai');
+  return (
+    <Stack direction="row" gap="tight" wrap="wrap" align="center">
+      {row.offeredOn.map((place) => (
+        <Badge key={place} as="span" variant="outline">
+          {t(`chatbotAdmin.console.capabilities.offeredOn.${place}`)}
+        </Badge>
+      ))}
+    </Stack>
+  );
+}
+
 /**
  * A capability's detail: who it is for, where it is set (the app's AI definition: a code change),
- * its approval mode, then folded the technical details (names, kind, schemas), and its texts.
+ * its approval mode, then folded the technical details (names, kind, where it is offered, schemas), and its texts.
  */
 function CapabilityDetail({
   row,
@@ -545,11 +549,6 @@ function CapabilityDetail({
                         {t('chatbotAdmin.console.capabilities.kind.browser')}
                       </Badge>
                     ) : null}
-                    {row.api ? (
-                      <Badge as="span" variant="outline">
-                        {t('chatbotAdmin.console.capabilities.kind.api')}
-                      </Badge>
-                    ) : null}
                     {row.openWorld ? (
                       <Badge as="span" variant="outline">
                         {t('chatbotAdmin.console.capabilities.kind.openWorld')}
@@ -557,6 +556,10 @@ function CapabilityDetail({
                     ) : null}
                   </Stack>
                 ),
+              },
+              {
+                label: t('chatbotAdmin.console.capabilities.columns.where'),
+                value: <OfferedOn row={row} />,
               },
               ...(row.dependsOn.length > 0
                 ? [
@@ -582,7 +585,7 @@ function CapabilityDetail({
           ) : null}
         </Stack>
       </Collapsible>
-      {go ? (
+      {go?.href('texts') !== undefined ? (
         <Stack direction="row">
           <Button variant="outline" intent="edit" onClick={() => go('texts', { capability: row.name })}>
             {t('chatbotAdmin.console.capabilities.detail.editTexts')}

@@ -20,7 +20,6 @@ import {
   buttonsChanged,
   CHATBOT_CONSOLE_SECTIONS,
   audienceSummary,
-  capabilityChannels,
   capabilityGroups,
   capabilityKind,
   conversationCards,
@@ -399,7 +398,7 @@ describe('capabilities', () => {
 
 describe('capability lists', () => {
   const row = (over: Record<string, unknown>) =>
-    ({ name: 'x', origin: 'app', verb: null, table: null, tableTitle: null, when: null, audiences: [], undecided: [], conditions: [], dependsOn: [], chatOnly: false, browser: false, api: false, ...over }) as never;
+    ({ name: 'x', origin: 'app', verb: null, table: null, tableTitle: null, when: null, audiences: [], undecided: [], conditions: [], dependsOn: [], browser: false, offeredOn: ['chat', 'button', 'api', 'mcp'], ...over }) as never;
 
   it('puts the verbs of a table on its line, the others in the app\'s or the framework\'s list', () => {
     const browse = row({ name: 'browse.orders', verb: 'browse', table: 'orders', tableTitle: 'Orders', origin: 'framework' });
@@ -420,13 +419,6 @@ describe('capability lists', () => {
       ])
     ).toEqual({ audiences: ['pro', 'guest'], undecided: [], conditions: ['x', 'y'], everyone: false });
     expect(audienceSummary([row({})]).everyone).toBe(true);
-  });
-
-  it('tells where a capability is offered', () => {
-    expect(capabilityChannels({ browser: true, api: false, chatOnly: false })).toEqual(['button']);
-    expect(capabilityChannels({ browser: false, api: true, chatOnly: false })).toEqual(['api']);
-    expect(capabilityChannels({ browser: false, api: false, chatOnly: true })).toEqual(['chat']);
-    expect(capabilityChannels({ browser: false, api: false, chatOnly: false })).toEqual(['chat', 'api']);
   });
 });
 

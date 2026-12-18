@@ -46,8 +46,15 @@ import { formatDate, useTranslation } from '@donotdev/core';
 import type { BotStats, UnansweredHandledInput, UnansweredHandledResult, UnansweredRow } from '@donotdev/core';
 import { CrudLoadError, EntityFormRenderer } from '@donotdev/ui';
 
-import { aiFaqEntryEntity, aiTurnEntity } from './aiImports';
-import { ConsoleHeading, ConsoleRefusal, useAIAdmin, useAIAdminWrite, useBotConsole, useConsoleNav } from './BotConsole';
+import {
+  ConsoleHeading,
+  ConsoleRefusal,
+  useAIAdmin,
+  useAIAdminWrite,
+  useBotConsole,
+  useConsoleNav,
+  useConsoleTarget,
+} from './BotConsole';
 import { ConversationSheet, useOpenConversation } from './ChatbotInboxSection';
 import { kpiTarget, statsKpis, topCapabilities } from './consoleModel';
 import type { Kpi } from './consoleModel';
@@ -90,12 +97,12 @@ export function PeriodSelect({ days, onDays }: { days: number; onDays: (days: nu
 /**
  * The bot's statistics over a period. In `ChatbotConsoleTemplate`, or alone on an admin page.
  *
- * @param props - The bot and the `ai` function when alone
+ * @param props - When alone: the bot, the `ai` function, the entities, the sections' pages
  * @returns The section
  */
-export function ChatbotOverviewSection({ bot, functionName }: ChatbotSectionProps) {
+export function ChatbotOverviewSection(props: ChatbotSectionProps) {
   return (
-    <ConsoleScope bot={bot} functionName={functionName}>
+    <ConsoleScope {...props}>
       <Overview />
     </ConsoleScope>
   );
@@ -150,7 +157,7 @@ function Kpis({ stats }: { stats: BotStats }) {
           <Card
             key={kpi.key}
             title={t(`chatbotAdmin.console.overview.kpis.${kpi.key}`)}
-            href={go ? go.href(target.section, target.params) : undefined}
+            href={go?.href(target.section, target.params)}
           >
             <Stack direction="row" align="center" gap="tight" wrap="wrap">
               <Text as="span" level="h3" weight="bold">
@@ -198,6 +205,7 @@ function TrendBadge({ kpi }: { kpi: Kpi }) {
 function Unanswered({ rows }: { rows: readonly UnansweredRow[] }) {
   const { t, language } = useTranslation('ai');
   const { bot } = useBotConsole();
+  const { aiFaqEntryEntity, aiTurnEntity } = useConsoleTarget().entities;
   const go = useConsoleNav();
   const [fixing, setFixing] = useState<UnansweredRow | null>(null);
   const [openId, open] = useOpenConversation();
@@ -271,27 +279,27 @@ function Unanswered({ rows }: { rows: readonly UnansweredRow[] }) {
           >
             {t('chatbotAdmin.console.overview.lessonShort')}
           </Button>
-          {go ? (
-            <>
-              <Button
-                variant="outline"
-                icon={Pencil}
-                tooltip={t('chatbotAdmin.console.overview.editReplies')}
-                aria-label={t('chatbotAdmin.console.overview.editReplies')}
-                onClick={() => go('texts', { q: ROUTER_TEXTS })}
-              >
-                {t('chatbotAdmin.console.overview.repliesShort')}
-              </Button>
-              <Button
-                variant="outline"
-                icon={Pencil}
-                tooltip={t('chatbotAdmin.console.overview.editScope')}
-                aria-label={t('chatbotAdmin.console.overview.editScope')}
-                onClick={() => go('script')}
-              >
-                {t('chatbotAdmin.console.overview.buttonsShort')}
-              </Button>
-            </>
+          {go?.href('texts') !== undefined ? (
+            <Button
+              variant="outline"
+              icon={Pencil}
+              tooltip={t('chatbotAdmin.console.overview.editReplies')}
+              aria-label={t('chatbotAdmin.console.overview.editReplies')}
+              onClick={() => go('texts', { q: ROUTER_TEXTS })}
+            >
+              {t('chatbotAdmin.console.overview.repliesShort')}
+            </Button>
+          ) : null}
+          {go?.href('script') !== undefined ? (
+            <Button
+              variant="outline"
+              icon={Pencil}
+              tooltip={t('chatbotAdmin.console.overview.editScope')}
+              aria-label={t('chatbotAdmin.console.overview.editScope')}
+              onClick={() => go('script')}
+            >
+              {t('chatbotAdmin.console.overview.buttonsShort')}
+            </Button>
           ) : null}
         </Stack>
       ),
@@ -377,7 +385,7 @@ function TopCapabilities({ stats }: { stats: BotStats }) {
     <Card
       title={t('chatbotAdmin.console.overview.topCapabilities')}
       footer={
-        go ? (
+        go?.href('capabilities') !== undefined ? (
           <Button variant="link" onClick={() => go('capabilities')}>
             {t('chatbotAdmin.console.overview.allCapabilities')}
           </Button>

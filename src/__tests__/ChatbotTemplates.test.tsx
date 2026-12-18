@@ -12,8 +12,8 @@
  * `ai_turns` rows with its cards from the app's capabilities (`useBotCapabilityList`) and its
  * approvals read by `contextId` from the `ai_tasks` CRUD, a version listed by date and note
  * (never its author's id), a guided entry's buttons saved as an `ai_faq_entries` CRUD update of
- * `actions` only with `expectedUpdatedAt`. An API-only capability (`api`) is badged « API only »
- * and never offered as a button target. An unanswered question's row offers « Hide » (eye-off,
+ * `actions` only with `expectedUpdatedAt`. A capability shows where it is offered (`offeredOn`)
+ * and is a button target only when offered as one. An unanswered question's row offers « Hide » (eye-off,
  * with its wording) first, then « + Lesson », « Replies » and « Buttons »; « Hide » (or a lesson saved
  * from the row) calls `ai-admin/unansweredHandled` and the row leaves the list once the period is
  * read again.
@@ -89,7 +89,7 @@ vi.mock('@donotdev/core', async () => {
   const callable = {
     call: async (name: string, body: { arguments: Record<string, unknown> }) => {
       state.calls.push({ name, args: body.arguments });
-      const operation = name.slice(name.indexOf('/') + 1);
+      const operation = name.slice(name.lastIndexOf('/') + 1);
       if (!(operation in state.answers)) throw new Error(`unexpected call ${name}`);
       return { resultType: 'complete', structuredContent: state.answers[operation] };
     },
@@ -114,6 +114,7 @@ vi.mock('@donotdev/core', async () => {
     AI_ADMIN_FUNCTION: types.AI_ADMIN_FUNCTION,
     AI_APPROVAL_MODES: types.AI_APPROVAL_MODES,
     AI_LIMITS: types.AI_LIMITS,
+    AI_ROUTE: types.AI_ROUTE,
     AI_ROUTER_OUTCOMES: types.AI_ROUTER_OUTCOMES,
     BotSettingsSchema: types.BotSettingsSchema,
     CHAT_RATINGS: types.CHAT_RATINGS,
@@ -266,12 +267,14 @@ vi.mock('@donotdev/crud', async () => {
 });
 
 vi.mock('@donotdev/ai/entities', () => ({
-  aiBotEntity: { collection: 'ai_bots' },
-  aiBotVersionEntity: { collection: 'ai_bot_versions' },
-  aiFaqEntryEntity: { collection: 'ai_faq_entries' },
-  aiReportEntity: { collection: 'ai_reports' },
-  aiTaskEntity: { collection: 'ai_tasks' },
-  aiTurnEntity: { collection: 'ai_turns' },
+  aiConsoleEntities: {
+    aiBotEntity: { collection: 'ai_bots' },
+    aiBotVersionEntity: { collection: 'ai_bot_versions' },
+    aiFaqEntryEntity: { collection: 'ai_faq_entries' },
+    aiReportEntity: { collection: 'ai_reports' },
+    aiTaskEntity: { collection: 'ai_tasks' },
+    aiTurnEntity: { collection: 'ai_turns' },
+  },
   aiConversationView: { metadata: { collection: 'ai_conversations' } },
 }));
 
@@ -437,7 +440,7 @@ const REFUND = {
   tableTitle: null,
   origin: 'app',
   browser: false,
-  api: false,
+  offeredOn: ['chat', 'button', 'api', 'mcp'],
   readOnly: false,
   destructive: false,
   openWorld: false,
@@ -445,7 +448,6 @@ const REFUND = {
   audiences: ['pro'],
   undecided: [],
   conditions: [],
-  chatOnly: false,
   dependsOn: [],
   enabled: { draft: true, published: true },
   approval: {
@@ -576,6 +578,23 @@ describe('ChatbotConsoleTemplate', () => {
     // the console's capabilities: every page, over one day
     expect(callsOf('botCapabilities').length).toBeGreaterThan(0);
     for (const call of callsOf('botCapabilities')) expect(call.args).toEqual({ days: 1, limit: 100 });
+  });
+
+  it("with a tenant app's entities, calls that tenant's admin function and shares no read with another tenant", async () => {
+    const { ChatbotConsoleTemplate } = await import('../chatbot');
+    const { aiConsoleEntities } = await import('@donotdev/ai/entities');
+    const entities = {
+      ...aiConsoleEntities,
+      aiBotEntity: { ...aiConsoleEntities.aiBotEntity, scope: { field: 'bot', provider: 'tenant' } },
+    };
+    const view = show(createElement(ChatbotConsoleTemplate, { bot: BOT, entities }));
+    await screen.findByText('chatbotAdmin.console.overview.kpis.conversations');
+    expect(state.calls.length).toBeGreaterThan(0);
+    for (const { name } of state.calls) expect(name.startsWith(`ai-admin/${BOT}/`), name).toBe(true);
+    const keys = state.client!.getQueryCache().getAll().map((query) => query.queryKey).filter(([first]) => first === 'ai-admin');
+    expect(keys.length).toBeGreaterThan(0);
+    for (const key of keys) expect(key[1]).toBe(`ai-admin/${BOT}`);
+    view.unmount();
   });
 
   it('shows Test to a tester, before the history', async () => {
@@ -768,37 +787,40 @@ describe('console sections', () => {
     await vi.waitFor(() => expect(screen.queryByText('toto')).toBeNull());
   });
 
-  /** `botCapabilities` with an API-only capability beside `refund`. */
+  /** `botCapabilities` with a capability kept out of the chat beside `refund`. */
   const withApiCapability = () => {
     (state.answers.botCapabilities as { capabilities: unknown[] }).capabilities = [
       REFUND,
-      { ...REFUND, name: 'createParcelLabel', title: 'Parcel label', api: true },
+      { ...REFUND, name: 'createParcelLabel', title: 'Parcel label', offeredOn: ['api', 'mcp'] },
     ];
   };
 
-  it('badges an API-only capability « API only » in its panel, and only it', async () => {
+  it('says in its panel where a capability is offered', async () => {
     withApiCapability();
     const { ChatbotCapabilitiesSection } = await import('../chatbot');
     show(createElement(ChatbotCapabilitiesSection, { bot: BOT }));
-    // the eye of the second line opens its panel, where the kind badges are
+    // the eye of the second line opens its panel: its badges join those of the list
     (await screen.findAllByRole('button', { name: OPEN }))[1]?.click();
-    expect(await screen.findAllByText('chatbotAdmin.console.capabilities.kind.api')).toHaveLength(1);
+    expect(await screen.findByText('chatbotAdmin.console.capabilities.detail.forWhom')).toBeTruthy();
+    expect(screen.getAllByText('chatbotAdmin.console.capabilities.offeredOn.mcp')).toHaveLength(3);
+    expect(screen.getAllByText('chatbotAdmin.console.capabilities.offeredOn.button')).toHaveLength(1);
   });
 
   it('says where each action is offered, its calls bare and its errors below', async () => {
     (state.answers.botCapabilities as { capabilities: unknown[] }).capabilities = [
-      { ...REFUND, name: 'cart', title: 'Cart', browser: true },
-      { ...REFUND, name: 'createParcelLabel', title: 'Parcel label', api: true },
-      { ...REFUND, name: 'history', title: 'History', chatOnly: true },
+      { ...REFUND, name: 'cart', title: 'Cart', browser: true, offeredOn: ['chat', 'button'] },
+      { ...REFUND, name: 'createParcelLabel', title: 'Parcel label', offeredOn: ['api', 'mcp'] },
+      { ...REFUND, name: 'history', title: 'History', offeredOn: ['button'] },
       { ...REFUND, calls: 7, errors: 2 },
     ];
     const { ChatbotCapabilitiesSection } = await import('../chatbot');
     show(createElement(ChatbotCapabilitiesSection, { bot: BOT }));
     await screen.findByText('Cart');
-    expect(screen.getAllByText('chatbotAdmin.console.capabilities.channel.button')).toHaveLength(1);
-    // the chat's own and the one offered everywhere; the API-only and the one offered everywhere
-    expect(screen.getAllByText('chatbotAdmin.console.capabilities.channel.chat')).toHaveLength(2);
-    expect(screen.getAllByText('chatbotAdmin.console.capabilities.channel.api')).toHaveLength(2);
+    // cart, history and refund; cart and refund; the label and refund, twice
+    expect(screen.getAllByText('chatbotAdmin.console.capabilities.offeredOn.button')).toHaveLength(3);
+    expect(screen.getAllByText('chatbotAdmin.console.capabilities.offeredOn.chat')).toHaveLength(2);
+    expect(screen.getAllByText('chatbotAdmin.console.capabilities.offeredOn.api')).toHaveLength(2);
+    expect(screen.getAllByText('chatbotAdmin.console.capabilities.offeredOn.mcp')).toHaveLength(2);
     expect(screen.getByText('7')).toBeTruthy();
     expect(screen.getByText('chatbotAdmin.console.capabilities.errors:2')).toBeTruthy();
     expect(screen.queryByText(/capabilities\.calls/)).toBeNull();
@@ -962,7 +984,7 @@ describe('console sections', () => {
     expect(screen.queryByText('en text')).toBeNull();
   });
 
-  it('never offers an API-only capability as a button target', async () => {
+  it('never offers a capability kept out of the chat as a button target', async () => {
     withApiCapability();
     const { BotConsoleProvider } = await import('../chatbot/BotConsole');
     const { ScriptButtons } = await import('../chatbot/ScriptButtons');
@@ -1144,6 +1166,23 @@ describe('console sections', () => {
     ).toBe(true);
     // its request waiting, in the conversation
     expect(await screen.findByText('capability.approvals.title')).toBeTruthy();
+  });
+
+  it("alone, links a KPI to the app's page of its section with the section's parameters, and nothing where the app gave no page", async () => {
+    const { ChatbotOverviewSection } = await import('../chatbot');
+    const { container } = show(
+      createElement(ChatbotOverviewSection, { bot: BOT, paths: { inbox: '/clients/c1/inbox' } })
+    );
+    await screen.findByText('chatbotAdmin.console.overview.kpis.conversations');
+    const hrefOf = (key: string) =>
+      [...container.querySelectorAll('[data-href]')]
+        .find((el) => el.textContent?.startsWith(`chatbotAdmin.console.overview.kpis.${key}`))
+        ?.getAttribute('data-href');
+    const conversations = new URL(hrefOf('conversations') ?? '', 'http://x');
+    expect(conversations.pathname).toBe('/clients/c1/inbox');
+    expect(conversations.searchParams.get('section')).toBeNull();
+    expect(conversations.searchParams.get('from')).toBe('2026-11-14');
+    expect(hrefOf('errors')).toBeUndefined();
   });
 
   it('shows one report alone, outside the console: its text and items, read by its id', async () => {

@@ -36,15 +36,9 @@ import { AI_LIMITS, formatDate, useTranslation } from '@donotdev/core';
 import type { CapabilityIssue } from '@donotdev/core';
 import { CrudLoadError } from '@donotdev/ui';
 
-import { ConsoleRefusal, useBotConsole } from './BotConsole';
+import { ConsoleRefusal, useBotConsole, useConsoleNav } from './BotConsole';
 import { draftDiff, issueSection } from './consoleModel';
-import type { ChatbotConsoleSection, DraftDiff } from './consoleModel';
-
-/** Props of {@link DraftBar}. */
-export interface DraftBarProps {
-  /** Opens the section of a refusal (in the console); absent: the refusals are text only. */
-  onIssue?: (section: ChatbotConsoleSection) => void;
-}
+import type { DraftDiff } from './consoleModel';
 
 /** The parts of a diff shown, in order, with their count. */
 function diffParts(diff: DraftDiff): { part: string; count: number }[] {
@@ -61,13 +55,14 @@ function diffParts(diff: DraftDiff): { part: string; count: number }[] {
 /**
  * The draft against the published settings, with « Publish ». Renders inside a
  * `BotConsoleProvider`; nothing until the settings are read (the console shows its loading).
+ * A refusal links to its section when the section has a place (`useConsoleNav`).
  *
- * @param props - The refusals' section links
  * @returns The bar, or null
  */
-export function DraftBar({ onIssue }: DraftBarProps) {
+export function DraftBar() {
   const { t, language } = useTranslation('ai');
   const { settings, error, refresh, publish } = useBotConsole();
+  const go = useConsoleNav();
   const [issues, setIssues] = useState<readonly CapabilityIssue[]>([]);
   const [published, setPublished] = useState(false);
   /** The note dialog: closed, open, or sending. */
@@ -158,8 +153,8 @@ export function DraftBar({ onIssue }: DraftBarProps) {
                       <Text as="span" level="small">
                         {issue.message}
                       </Text>
-                      {section && onIssue ? (
-                        <Button variant="link" onClick={() => onIssue(section)}>
+                      {section && go?.href(section) !== undefined ? (
+                        <Button variant="link" onClick={() => go(section)}>
                           {t(`chatbotAdmin.console.sections.${section}`)}
                         </Button>
                       ) : null}

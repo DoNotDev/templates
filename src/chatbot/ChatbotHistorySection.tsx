@@ -46,8 +46,14 @@ import type { Action, BotSettingsRestoreInput, RestoreResult } from '@donotdev/c
 import { CrudLoadError } from '@donotdev/ui';
 
 import { useCrudDoc, useCrudList } from '../crud/crudImports';
-import { aiBotEntity, aiBotVersionEntity } from './aiImports';
-import { ConsoleHeading, ConsoleRefusal, useAIAdminWrite, useBotCapabilityList, useBotConsole } from './BotConsole';
+import {
+  ConsoleHeading,
+  ConsoleRefusal,
+  useAIAdminWrite,
+  useBotCapabilityList,
+  useBotConsole,
+  useConsoleTarget,
+} from './BotConsole';
 import { versionChanges } from './consoleModel';
 import type { SettingsChange } from './consoleModel';
 import { ConsoleScope } from './ConsoleScope';
@@ -65,12 +71,12 @@ const SPLIT_COLS: ResponsiveTemplate = [
  * The published versions of the bot settings, and restore. In `ChatbotConsoleTemplate`, or alone
  * on an admin page.
  *
- * @param props - The bot and the `ai` function when alone
+ * @param props - When alone: the bot, the `ai` function, the entities, the sections' pages
  * @returns The section
  */
-export function ChatbotHistorySection({ bot, functionName }: ChatbotSectionProps) {
+export function ChatbotHistorySection(props: ChatbotSectionProps) {
   return (
-    <ConsoleScope bot={bot} functionName={functionName}>
+    <ConsoleScope {...props}>
       <History />
     </ConsoleScope>
   );
@@ -79,6 +85,7 @@ export function ChatbotHistorySection({ bot, functionName }: ChatbotSectionProps
 function History() {
   const { t, language } = useTranslation('ai');
   const { bot } = useBotConsole();
+  const { aiBotVersionEntity } = useConsoleTarget().entities;
   const wide = useBreakpoint('isLaptopOrDesktop');
   const [openId, setOpenId] = useState<string | null>(null);
   // every version kept (at most `AI_LIMITS.BOT_VERSIONS_KEPT`): one read, newest first
@@ -162,6 +169,7 @@ function History() {
 function VersionDetail({ versionId }: { versionId: string }) {
   const { t, language } = useTranslation('ai');
   const { settings } = useBotConsole();
+  const { aiBotEntity, aiBotVersionEntity } = useConsoleTarget().entities;
   const capabilities = useBotCapabilityList();
   const version = useCrudDoc(aiBotVersionEntity, versionId);
   const restore = useAIAdminWrite<BotSettingsRestoreInput, RestoreResult>(

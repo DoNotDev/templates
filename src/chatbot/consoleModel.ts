@@ -719,24 +719,6 @@ export function audienceSummary(rows: readonly BotCapabilityRow[]): AudienceSumm
   };
 }
 
-/** Where a capability is offered: the chat's button, the chat's own answers, the HTTP API / MCP. */
-export type CapabilityChannel = 'button' | 'chat' | 'api';
-
-/**
- * The channels a capability is offered on: a browser capability is a chat button only, an
- * API-only one is the API only, the chat window's own (`chatOnly`) is the chat only, any other
- * is both the chat and the API.
- *
- * @param row - The capability
- * @returns Its channels, in display order
- */
-export function capabilityChannels(row: Pick<BotCapabilityRow, 'browser' | 'api' | 'chatOnly'>): CapabilityChannel[] {
-  if (row.browser) return ['button'];
-  if (row.api) return ['api'];
-  if (row.chatOnly) return ['chat'];
-  return ['chat', 'api'];
-}
-
 // =============================================================================
 // Overview
 // =============================================================================

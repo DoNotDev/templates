@@ -60,7 +60,6 @@ import type { BotScript, FaqSynced, ScriptButton, ScriptEntry } from '@donotdev/
 import { CrudLoadError, EntityFormRenderer, EntityList } from '@donotdev/ui';
 
 import { useCrudDoc } from '../crud/crudImports';
-import { aiBotEntity, aiFaqEntryEntity } from './aiImports';
 import {
   ConsoleHeading,
   ConsoleRefusal,
@@ -69,6 +68,7 @@ import {
   useBotCapabilityList,
   useBotConsole,
   useConsoleInvalidate,
+  useConsoleTarget,
 } from './BotConsole';
 import { ConsoleScope } from './ConsoleScope';
 import type { ChatbotSectionProps } from './ConsoleScope';
@@ -110,12 +110,12 @@ const STEP_PANEL_STYLE = {
 /**
  * The bot's paths, edited in the draft. In `ChatbotConsoleTemplate`, or alone on an admin page.
  *
- * @param props - The bot and the `ai` function when alone
+ * @param props - When alone: the bot, the `ai` function, the entities, the sections' pages
  * @returns The section
  */
-export function ChatbotScriptSection({ bot, functionName }: ChatbotSectionProps) {
+export function ChatbotScriptSection(props: ChatbotSectionProps) {
   return (
-    <ConsoleScope bot={bot} functionName={functionName}>
+    <ConsoleScope {...props}>
       <Script />
     </ConsoleScope>
   );
@@ -133,6 +133,7 @@ function useTranslate(): { t: Translate; language: string } {
 function Script() {
   const { t, language } = useTranslate();
   const { bot } = useBotConsole();
+  const { aiBotEntity, aiFaqEntryEntity } = useConsoleTarget().entities;
   const invalidate = useConsoleInvalidate();
   const wide = useBreakpoint('isLaptopOrDesktop');
   const read = useAIAdmin<BotScript>('botScript');
@@ -261,6 +262,7 @@ function Script() {
 function SiteFaqSync() {
   const { t } = useTranslation('ai');
   const canSyncFaq = useBotCapabilityList().data?.canSyncFaq === true;
+  const { aiFaqEntryEntity } = useConsoleTarget().entities;
   const sync = useAIAdminWrite<Record<string, never>, FaqSynced>('faqSync', [aiFaqEntryEntity.collection]);
   if (!canSyncFaq) return null;
   return (
@@ -290,6 +292,7 @@ function SiteFaqSync() {
 function EntryForm({ id, onDone }: { id: string; onDone: () => void }) {
   const { t } = useTranslation('ai');
   const invalidate = useConsoleInvalidate();
+  const { aiFaqEntryEntity } = useConsoleTarget().entities;
   const row = useCrudDoc(aiFaqEntryEntity, id);
   if (row.loading) return <Spinner overlay />;
   if (row.error || !row.data) {
