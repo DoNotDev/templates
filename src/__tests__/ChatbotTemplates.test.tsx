@@ -55,6 +55,12 @@ const state = vi.hoisted(() => ({
   calls: [] as { name: string; args: unknown }[],
   /** What each `ai-admin` operation answers. */
   answers: {} as Record<string, unknown>,
+  /** The app's accounts (`useAuthSafe('users')`), the state and the failure of their read. */
+  users: [] as { id: string; email: string | null }[],
+  usersStatus: 'ready' as 'ready' | 'error' | 'unavailable',
+  usersError: null as Error | null,
+  /** The CRUD's status (`degraded`: not installed, or refused by the visitor). */
+  crudStatus: 'ready' as 'ready' | 'degraded',
   /** The CRUD store: collection (or view) → rows. */
   rows: {} as Record<string, Row[]>,
   /** Every CRUD list or doc read. */
@@ -176,6 +182,7 @@ vi.mock('@donotdev/crud', async () => {
       });
       const items = query.data ?? EMPTY;
       return {
+        status: state.crudStatus,
         items,
         processed: items,
         loading: query.isLoading,
@@ -228,7 +235,7 @@ vi.mock('@donotdev/crud', async () => {
       };
     },
     useCrud: (entity: { collection: string } | 'status') => {
-      if (entity === 'status') return 'ready';
+      if (entity === 'status') return state.crudStatus;
       const { collection } = entity;
       return {
         add: async (data: Row) => {
@@ -381,23 +388,37 @@ vi.mock('@donotdev/components', () => {
   };
 });
 
-vi.mock('@donotdev/ui', () => ({
-  CrudLoadError: (p: { entity: string; error: Error | null }) =>
-    createElement('div', { role: 'alert' }, `${p.entity}: ${p.error?.message ?? ''}`),
-  // a form's submit: its button saves
-  EntityFormRenderer: (p: { entity: { collection: string }; defaultValues?: unknown; onSaved?: () => void }) => {
-    state.forms.push({ collection: p.entity.collection, defaultValues: p.defaultValues });
-    return createElement('button', { onClick: () => p.onSaved?.() }, `form:${p.entity.collection}`);
-  },
-  EntityList: (p: { entity: { collection: string }; queryOptions?: unknown }) => {
-    state.lists.push({ collection: p.entity.collection, queryOptions: p.queryOptions });
-    return null;
-  },
-  Link: (p: { children?: ReactNode }) => createElement('a', null, p.children),
-  useLocation: () => ({ pathname: '/assistant' }),
-  useNavigate: () => () => {},
-  useSearchParams: () => new URLSearchParams(state.search),
-}));
+// the safe CRUD hooks are the real ones when crud is installed
+vi.mock('@donotdev/ui', async () => {
+  const crud = await import('@donotdev/crud');
+  return {
+    useCrudSafe: crud.useCrud,
+    useCrudListSafe: crud.useCrudList,
+    useCrudDocSafe: crud.useCrudDoc,
+    CrudLoadError: (p: { entity: string; error: Error | null }) =>
+      createElement('div', { role: 'alert' }, `${p.entity}: ${p.error?.message ?? ''}`),
+    // a form's submit: its button saves
+    EntityFormRenderer: (p: { entity: { collection: string }; defaultValues?: unknown; onSaved?: () => void }) => {
+      state.forms.push({ collection: p.entity.collection, defaultValues: p.defaultValues });
+      return createElement('button', { onClick: () => p.onSaved?.() }, `form:${p.entity.collection}`);
+    },
+    EntityList: (p: { entity: { collection: string }; queryOptions?: unknown }) => {
+      state.lists.push({ collection: p.entity.collection, queryOptions: p.queryOptions });
+      return null;
+    },
+    Link: (p: { children?: ReactNode }) => createElement('a', null, p.children),
+    useAuthSafe: () => ({
+      items: state.users,
+      byId: (id: string) => state.users.find((user) => user.id === id),
+      status: state.usersStatus,
+      error: state.usersError,
+      reload: async () => {},
+    }),
+    useLocation: () => ({ pathname: '/assistant' }),
+    useNavigate: () => () => {},
+    useSearchParams: () => new URLSearchParams(state.search),
+  };
+});
 
 const BOT = 'shop';
 const CONTEXT = '11111111-1111-4111-8111-111111111111';
@@ -528,6 +549,9 @@ beforeEach(() => {
   state.search = '';
   state.calls = [];
   state.answers = answers();
+  state.users = [];
+  state.usersStatus = 'ready';
+  state.usersError = null;
   state.rows = rows();
   state.reads = [];
   state.reports = [];
@@ -540,6 +564,7 @@ beforeEach(() => {
   state.supportsContains = true;
   state.appLanguages = ['en', 'fr'];
   state.lists = [];
+  state.crudStatus = 'ready';
 });
 
 describe('ChatbotConsoleTemplate', () => {
@@ -551,6 +576,14 @@ describe('ChatbotConsoleTemplate', () => {
     expect(await screen.findByText('chatbotAdmin.console.overview.kpis.conversations')).toBeTruthy();
     expect(screen.queryByTestId('spinner')).toBeNull();
     expect(screen.getAllByRole('link').length).toBeGreaterThan(0);
+  });
+
+  it('renders nothing without CRUD: no spinner that never ends, no save that writes nothing', async () => {
+    state.crudStatus = 'degraded';
+    const { ChatbotConsoleTemplate } = await import('../chatbot');
+    const { container } = show(createElement(ChatbotConsoleTemplate, { bot: BOT }));
+    expect(container.textContent).toBe('');
+    expect(screen.queryByTestId('spinner')).toBeNull();
   });
 
   it('shows every section but Test, in order, and opens the URL one', async () => {
@@ -696,6 +729,58 @@ describe('ChatbotConsoleTemplate', () => {
     );
     // no turn is read for the search: the view answers it
     expect(state.reads.filter((read) => read.collection === 'ai_turns')).toEqual([]);
+  });
+
+  it("shows each conversation's e-mail, « signed in » for an account without one, nothing for a guest", async () => {
+    state.search = 'section=inbox';
+    state.users = [{ id: 'user-1', email: 'jane@shop.test' }];
+    const row = { bot: BOT, turns: 1, ratingsUp: 0, ratingsDown: 0, reports: 0, texts: '' };
+    state.rows.ai_conversations = [
+      { ...row, contextId: CONTEXT, createdById: 'user-1', lastAt: '2026-12-11T00:17:01.000Z' },
+      { ...row, contextId: OTHER_CONTEXT, createdById: null, lastAt: '2026-12-11T00:18:00.000Z' },
+      { ...row, contextId: 'c3', createdById: 'user-2', lastAt: '2026-12-11T00:19:00.000Z' },
+      { ...row, contextId: 'c4', createdById: 'user-1', lastAt: '2026-12-11T00:20:00.000Z' },
+    ];
+    const { ChatbotInboxSection } = await import('../chatbot');
+    show(createElement(ChatbotInboxSection, { bot: BOT }));
+    expect(await screen.findAllByText('jane@shop.test')).toHaveLength(2);
+    expect(screen.getAllByText('chatbotAdmin.console.inbox.signedIn')).toHaveLength(1);
+  });
+
+  it('keeps the conversations and says so when the accounts cannot be read', async () => {
+    state.search = 'section=inbox';
+    state.usersStatus = 'error';
+    state.usersError = new Error('refused');
+    state.rows.ai_conversations = [
+      { contextId: CONTEXT, bot: BOT, createdById: 'user-1', lastAt: '2026-12-11T00:17:01.000Z', turns: 1, ratingsUp: 0, ratingsDown: 0, reports: 0, texts: '' },
+    ];
+    const { ChatbotInboxSection } = await import('../chatbot');
+    show(createElement(ChatbotInboxSection, { bot: BOT }));
+    expect(await screen.findByText('chatbotAdmin.console.inbox.signedIn')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('refused');
+  });
+
+  it('shows no error when the app has no account list (no auth, a provider without one)', async () => {
+    state.search = 'section=inbox';
+    state.usersStatus = 'unavailable';
+    state.rows.ai_conversations = [
+      { contextId: CONTEXT, bot: BOT, createdById: 'user-1', lastAt: '2026-12-11T00:17:01.000Z', turns: 1, ratingsUp: 0, ratingsDown: 0, reports: 0, texts: '' },
+    ];
+    const { ChatbotInboxSection } = await import('../chatbot');
+    show(createElement(ChatbotInboxSection, { bot: BOT }));
+    expect(await screen.findByText('chatbotAdmin.console.inbox.signedIn')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it("heads a conversation opened from the overview with its account's e-mail", async () => {
+    state.search = `section=overview&conversation=${CONTEXT}`;
+    state.users = [{ id: 'user-1', email: 'jane@shop.test' }];
+    state.rows.ai_turns = [
+      { id: 't1', bot: BOT, contextId: CONTEXT, createdById: 'user-1', seq: 1, at: '2026-12-11T00:17:00.000Z', text: 'Hi', capability: null, message: null, rating: null },
+    ];
+    const { ChatbotConsoleTemplate } = await import('../chatbot');
+    show(createElement(ChatbotConsoleTemplate, { bot: BOT }));
+    expect(await screen.findByText('jane@shop.test')).toBeTruthy();
   });
 
   it('offers no text search when the CRUD adapter does not run `contains`', async () => {

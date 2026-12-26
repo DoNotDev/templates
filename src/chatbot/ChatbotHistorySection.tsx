@@ -43,9 +43,8 @@ import {
 import type { ResponsiveTemplate, TableColumn } from '@donotdev/components';
 import { BotSettingsSchema, formatDate, useBreakpoint, useTranslation } from '@donotdev/core';
 import type { Action, BotSettingsRestoreInput, RestoreResult } from '@donotdev/core';
-import { CrudLoadError } from '@donotdev/ui';
+import { CrudLoadError, useCrudDocSafe, useCrudListSafe } from '@donotdev/ui';
 
-import { useCrudDoc, useCrudList } from '../crud/crudImports';
 import {
   ConsoleHeading,
   ConsoleRefusal,
@@ -89,7 +88,7 @@ function History() {
   const wide = useBreakpoint('isLaptopOrDesktop');
   const [openId, setOpenId] = useState<string | null>(null);
   // every version kept (at most `AI_LIMITS.BOT_VERSIONS_KEPT`): one read, newest first
-  const versions = useCrudList(aiBotVersionEntity, {
+  const versions = useCrudListSafe(aiBotVersionEntity, {
     queryOptions: {
       where: [{ field: 'bot', operator: '==', value: bot }],
       orderBy: [{ field: 'publishedAt', direction: 'desc' }],
@@ -171,7 +170,7 @@ function VersionDetail({ versionId }: { versionId: string }) {
   const { settings } = useBotConsole();
   const { aiBotEntity, aiBotVersionEntity } = useConsoleTarget().entities;
   const capabilities = useBotCapabilityList();
-  const version = useCrudDoc(aiBotVersionEntity, versionId);
+  const version = useCrudDocSafe(aiBotVersionEntity, versionId);
   const restore = useAIAdminWrite<BotSettingsRestoreInput, RestoreResult>(
     'botSettingsRestore',
     [aiBotEntity.collection]

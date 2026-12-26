@@ -1,8 +1,12 @@
 # @donotdev/templates
 
-## Unreleased
+## 0.5.2
 
 ### Minor Changes
+
+- **Chatbot console, Inbox: who a conversation is with.** The account's e-mail shows in an « Account » column and at the top of an open conversation, read with `useAuth('users')` (`list-auth-users`, admins only). It only said « signed in », which it still does when the e-mail is not known (a tenant's members).
+
+- **Chatbot console without `@donotdev/crud`** (or with its storage refused by the visitor): renders nothing, as the crud templates; it crashed when crud was not installed.
 
 - **`ChatbotConsoleTemplate` and its sections take `entities`:** a tenant app's (`tenantAIEntities`). The console then calls that tenant's functions. Nothing changes without it.
 

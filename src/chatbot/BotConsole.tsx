@@ -53,8 +53,9 @@ import type {
   PersonaLabel,
   PublishResult,
 } from '@donotdev/core';
+import { useCrudListSafe, useCrudSafe } from '@donotdev/ui';
 
-import { getCrudService, useCrud, useCrudList } from '../crud/crudImports';
+import { getCrudService } from '../crud/crudImports';
 import { aiConsoleEntities } from './aiImports';
 import type { AIConsoleEntities } from './aiImports';
 import { applyDraftEdits } from './consoleModel';
@@ -335,11 +336,11 @@ export function BotConsoleProvider({
 function BotConsoleState({ bot, functionName, children }: { bot: string; functionName: string; children: ReactNode }) {
   const { t } = useTranslation('crud');
   const { aiBotEntity, aiBotVersionEntity } = useConsoleTarget().entities;
-  const rows = useCrudList(aiBotEntity, {
+  const rows = useCrudListSafe(aiBotEntity, {
     queryOptions: { where: [{ field: 'bot', operator: '==', value: bot }] },
     pagination: 'client',
   });
-  const { add, bulk } = useCrud(aiBotEntity);
+  const { add, bulk } = useCrudSafe(aiBotEntity);
   const invalidate = useConsoleInvalidate();
   const publishWrite = useAIAdminWrite<{ note: string }, PublishResult>('botSettingsPublish', [
     aiBotEntity.collection,
@@ -388,6 +389,8 @@ function BotConsoleState({ bot, functionName, children }: { bot: string; functio
     },
     publish: async (note) => (await publishWrite.mutateAsync({ note })).publishedAt,
   };
+  // no CRUD (not installed, or refused by the visitor): nothing to show or save, as the crud templates
+  if (rows.status === 'degraded') return null;
   return <BotConsoleContext.Provider value={value}>{children}</BotConsoleContext.Provider>;
 }
 

@@ -34,9 +34,8 @@ import type {
   ScriptButton,
   ScriptEntry,
 } from '@donotdev/core';
-import { CrudLoadError } from '@donotdev/ui';
+import { CrudLoadError, useCrudListSafe, useCrudSafe } from '@donotdev/ui';
 
-import { useCrud, useCrudList } from '../crud/crudImports';
 import { ConsoleRefusal, useBotCapabilityList, useBotConsole, useConsoleInvalidate, useConsoleTarget } from './BotConsole';
 import { buttonsChanged, draftButtons, entriesByKey, moveItem, toAction } from './consoleModel';
 
@@ -125,7 +124,7 @@ function EntryButtons({ owner, script }: { owner: Extract<ButtonsOwner, { kind: 
   const { bot } = useBotConsole();
   const { aiFaqEntryEntity } = useConsoleTarget().entities;
   const { entry } = owner;
-  const rows = useCrudList(aiFaqEntryEntity, {
+  const rows = useCrudListSafe(aiFaqEntryEntity, {
     queryOptions: {
       where: [
         { field: 'bot', operator: '==', value: bot },
@@ -135,7 +134,7 @@ function EntryButtons({ owner, script }: { owner: Extract<ButtonsOwner, { kind: 
     },
     pagination: 'client',
   });
-  const { bulk } = useCrud(aiFaqEntryEntity);
+  const { bulk } = useCrudSafe(aiFaqEntryEntity);
   const invalidate = useConsoleInvalidate();
 
   if (rows.error) {

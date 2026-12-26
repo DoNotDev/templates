@@ -57,9 +57,8 @@ import {
 import type { ResponsiveTemplate, TreeNode } from '@donotdev/components';
 import { FAQ_CAPABILITY, getLanguageRouting, useBreakpoint, useTranslation } from '@donotdev/core';
 import type { BotScript, FaqSynced, ScriptButton, ScriptEntry } from '@donotdev/core';
-import { CrudLoadError, EntityFormRenderer, EntityList } from '@donotdev/ui';
+import { CrudLoadError, EntityFormRenderer, EntityList, useCrudDocSafe } from '@donotdev/ui';
 
-import { useCrudDoc } from '../crud/crudImports';
 import {
   ConsoleHeading,
   ConsoleRefusal,
@@ -293,7 +292,7 @@ function EntryForm({ id, onDone }: { id: string; onDone: () => void }) {
   const { t } = useTranslation('ai');
   const invalidate = useConsoleInvalidate();
   const { aiFaqEntryEntity } = useConsoleTarget().entities;
-  const row = useCrudDoc(aiFaqEntryEntity, id);
+  const row = useCrudDocSafe(aiFaqEntryEntity, id);
   if (row.loading) return <Spinner overlay />;
   if (row.error || !row.data) {
     return (

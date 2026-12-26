@@ -13,6 +13,8 @@
  * on the view's columns (`lastAt`, `ratingsUp` / `ratingsDown`, `capabilities`, `outcomes`,
  * `reports`, also the list's reports column; the text search: a part of what the visitor typed
  * or the bot replied, any case, `texts` `contains`), over every conversation, in the one read.
+ * Who each is with: the account's e-mail (`useAuthSafe('users')`), in the « Account » column and at the
+ * top of the open conversation; « signed in » when it is not known, nothing for a guest.
  * The text search shows only when the CRUD adapter runs `contains` (`supportsContains`:
  * Supabase). A filter change shows page 1. The list takes the full width;
  * a row opens its conversation in a sheet on the end side ({@link ConversationSheet}, shared
@@ -63,9 +65,9 @@ import type {
   QueryWhereClause,
   ReportReplied,
 } from '@donotdev/core';
-import { CrudLoadError, EntityFormRenderer, useLocation, useNavigate, useSearchParams } from '@donotdev/ui';
+import { CrudLoadError, EntityFormRenderer, useAuthSafe, useCrudDocSafe, useCrudListSafe, useCrudSafe, useLocation, useNavigate, useSearchParams } from '@donotdev/ui';
 
-import { formatValue, getCrudService, useCrud, useCrudDoc, useCrudList, useCrudPageSize, useReport } from '../crud/crudImports';
+import { formatValue, getCrudService, useCrudPageSize, useReport } from '../crud/crudImports';
 import { aiConversationView, ChatTranscript } from './aiImports';
 import type { AIConsoleEntities } from './aiImports';
 import {
@@ -142,7 +144,7 @@ function useWaitingTasks(contextId?: string) {
     { field: 'expiresAt', operator: '>', value: now },
   ];
   if (contextId) where.push({ field: 'contextId', operator: '==', value: contextId });
-  return useCrudList(aiTaskEntity, {
+  return useCrudListSafe(aiTaskEntity, {
     queryOptions: { where, orderBy: [{ field: 'createdAt', direction: 'desc' }] },
     pagination: 'client',
     clientSort: null,
@@ -212,7 +214,9 @@ export function ConversationSheet({
 function Inbox() {
   const { t, language } = useTranslation('ai');
   const { bot } = useBotConsole();
-  const crudReady = useCrud('status') === 'ready';
+  const accounts = useAuthSafe('users');
+  const { aiBotEntity } = useConsoleTarget().entities;
+  const crudReady = useCrudSafe('status') === 'ready';
   const capabilities = useBotCapabilityList();
   const titleOf = useTitleOf();
   const approvals = useWaitingTasks();
@@ -360,9 +364,13 @@ function Inbox() {
           <Text as="span" weight={row.contextId === openId ? 'semibold' : undefined}>
             {formatDate(row.lastAt, language, 'datetime')}
           </Text>
-          {row.createdById !== null ? <Badge variant="muted">{t('chatbotAdmin.console.inbox.signedIn')}</Badge> : null}
         </Stack>
       ),
+    },
+    {
+      key: 'account',
+      title: t('capability.conversations.output.conversations.fields.sub.title'),
+      render: (_value, row) => <Account accountId={row.createdById} />,
     },
     {
       key: 'turns',
@@ -421,11 +429,28 @@ function Inbox() {
       <Stack gap="medium">
         {filtersBar}
         {inverted ? <Alert variant="warning" title={t('capability.conversations.range')} /> : null}
+        {accounts.status === 'error' && !aiBotEntity.scope ? (
+          <CrudLoadError
+            error={accounts.error}
+            entity={t('capability.conversations.output.conversations.fields.sub.title')}
+            onRetry={() => void accounts.reload()}
+          />
+        ) : null}
         {list}
       </Stack>
       {openId ? <ConversationSheet contextId={openId} onClose={() => open(null)} /> : null}
     </Stack>
   );
+}
+
+/** A conversation's account: its e-mail, « signed in » when it is not known; nothing for a guest. */
+function Account({ accountId }: { accountId: unknown }) {
+  const { t } = useTranslation('ai');
+  const { byId, status } = useAuthSafe('users');
+  if (typeof accountId !== 'string') return null;
+  const email = byId(accountId)?.email;
+  if (email) return <Text as="span">{email}</Text>;
+  return status === 'loading' ? null : <Badge variant="muted">{t('chatbotAdmin.console.inbox.signedIn')}</Badge>;
 }
 
 /** A transcript turn the admin may turn into a FAQ entry: the visitor's text and its language. */
@@ -449,7 +474,7 @@ function ConversationPane({
   const titleOf = useTitleOf();
   const invalidate = useConsoleInvalidate();
   const { aiFaqEntryEntity, aiReportEntity, aiTurnEntity } = useConsoleTarget().entities;
-  const turns = useCrudList(aiTurnEntity, {
+  const turns = useCrudListSafe(aiTurnEntity, {
     queryOptions: {
       where: [
         { field: 'bot', operator: '==', value: bot },
@@ -460,7 +485,7 @@ function ConversationPane({
     pagination: 'client',
     clientSort: null,
   });
-  const reports = useCrudList(aiReportEntity, {
+  const reports = useCrudListSafe(aiReportEntity, {
     queryOptions: {
       where: [
         { field: 'bot', operator: '==', value: bot },
@@ -485,10 +510,21 @@ function ConversationPane({
   const transcript = transcriptTurns(rows);
   const cardOf = conversationCards(capabilities.data?.capabilities ?? []);
   const first = transcript[0];
+  const accountId = rows.find((row) => typeof row.createdById === 'string')?.createdById;
   const waiting = approvals.items;
 
   return (
     <Stack gap="medium">
+      {accountId ? (
+        <DescriptionList
+          items={[
+            {
+              label: t('capability.conversations.output.conversations.fields.sub.title'),
+              value: <Account accountId={accountId} />,
+            },
+          ]}
+        />
+      ) : null}
       {first ? (
         <Text variant="muted" level="small">
           {t('chatbotAdmin.console.inbox.startedAt', { date: formatDate(first.at, language, 'datetime') })}
@@ -591,7 +627,7 @@ export interface ChatbotReportProps {
 export function ChatbotReport({ reportId }: ChatbotReportProps) {
   const { t } = useTranslation('ai');
   const { aiReportEntity } = useConsoleTarget().entities;
-  const report = useCrudDoc(aiReportEntity, reportId);
+  const report = useCrudDocSafe(aiReportEntity, reportId);
   if (report.error) {
     return <CrudLoadError error={report.error} entity={t('capability.reports.title')} onRetry={report.refresh} />;
   }
