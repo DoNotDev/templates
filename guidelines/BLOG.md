@@ -66,8 +66,8 @@ export const NAMESPACE = 'blog';
 export const meta: PageMeta = { namespace: NAMESPACE, icon: <BookOpen /> };
 
 export default function BlogPage() {
-  const { t, i18n } = useTranslation([NAMESPACE]);
-  const posts = getBlogLoader(i18n?.language).getAllPosts();
+  const { t, language } = useTranslation([NAMESPACE]);
+  const posts = getBlogLoader(language).getAllPosts();
 
   return (
     <PageContainer variant="docs">
@@ -97,9 +97,9 @@ export const meta: PageMeta = {
 };
 
 export default function BlogPostPage() {
-  const { i18n } = useTranslation([NAMESPACE]);
+  const { language } = useTranslation([NAMESPACE]);
   const slug = useRouteParam('slug');
-  const post = slug ? getBlogLoader(i18n?.language).getPostBySlug(slug) : null;
+  const post = slug ? getBlogLoader(language).getPostBySlug(slug) : null;
 
   return (
     <PageContainer variant="docs">

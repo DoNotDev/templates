@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/WhatsNewTemplate.tsx
 
 /**
  * @fileoverview Showcase changelog/what's-new template.
@@ -33,7 +32,6 @@ import { formatDate, useTranslation } from '@donotdev/core';
 /** Numeric date (the `toLocaleDateString()` layout), in the app's zone (`formatDate`). */
 const NUMERIC_DATE = { year: 'numeric', month: 'numeric', day: 'numeric' } as const;
 
-// Using emojis instead of Lucide icons for modern conventions
 
 /**
  * Changelog entry interface
@@ -180,7 +178,6 @@ export function WhatsNewTemplate({
       className={cn('dndev-w-full dndev-mx-auto', className)}
       style={{ maxWidth: '72rem' }}
     >
-      {/* Header */}
       <div
         className="dndev-text-center"
         style={{ marginBottom: 'var(--gap-lg)' }}
@@ -211,7 +208,6 @@ export function WhatsNewTemplate({
       </div>
 
       <Grid cols={4} gap="large" className="dndev-grid-responsive-1-4">
-        {/* Version Navigation */}
         {showNavigation && (
           <div style={{ gridColumn: 'span 1' }}>
             <Card
@@ -296,7 +292,6 @@ export function WhatsNewTemplate({
           </div>
         )}
 
-        {/* Changelog Content */}
         <div style={{ gridColumn: 'span 3' }}>
           {selectedEntry && (
             <Card
@@ -350,11 +345,10 @@ export function WhatsNewTemplate({
               subtitle={selectedEntry.description}
             >
               <Stack>
-                {/* Changes */}
                 {selectedEntry.changes.map((changeGroup) => (
                   <Stack key={changeGroup.type}>
                     <h3
-                      className="dndev-flex dndev-items-center dndev-gap-sm" // Keep semantic class for icon? No, use Stack.
+                      className="dndev-flex dndev-items-center dndev-gap-sm"
                       style={{
                         fontSize: 'var(--font-size-lg)',
                         fontWeight: 600,
@@ -394,7 +388,6 @@ export function WhatsNewTemplate({
                   </Stack>
                 ))}
 
-                {/* Breaking Changes */}
                 {selectedEntry.breaking &&
                   selectedEntry.breaking.length > 0 && (
                     <div
@@ -433,7 +426,6 @@ export function WhatsNewTemplate({
                     </div>
                   )}
 
-                {/* Contributors & PRs */}
                 {(selectedEntry.contributors || selectedEntry.pullRequests) && (
                   <div
                     style={{

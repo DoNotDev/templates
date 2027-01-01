@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/billing/UserSubscriptionTemplate.tsx
 
 /**
  * @fileoverview User Subscription Template
@@ -46,7 +45,6 @@ export interface UserSubscriptionTemplateProps {
  */
 export function UserSubscriptionTemplate({
   namespace,
-  meta,
   availablePlans,
   allowPlanChange = false,
   title,
@@ -57,7 +55,6 @@ export function UserSubscriptionTemplate({
   return (
     <PageContainer variant="docs">
       <div>
-        {/* Header */}
         <div style={{ marginBottom: '2rem' }}>
           <h1
             style={{
@@ -73,7 +70,6 @@ export function UserSubscriptionTemplate({
           </p>
         </div>
 
-        {/* Subscription Manager */}
         <SubscriptionManager
           availablePlans={availablePlans}
           allowPlanChange={allowPlanChange}

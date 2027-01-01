@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/crud/CarCardListTemplate.tsx
 
 /**
  * @fileoverview Showcase vehicle card list CRUD template.
@@ -19,7 +18,7 @@
  */
 
 import { Heart, Calendar, Gauge, Fuel, Sliders } from 'lucide-react';
-import { useMemo, useCallback, useState } from 'react';
+import { useMemo, useCallback } from 'react';
 
 import {
   Grid,
@@ -35,6 +34,7 @@ import type { CardCoverImage } from '@donotdev/components';
 import {
   useTranslation,
   getListCardFieldNames,
+  numberFormat,
   useBreakpoint,
 } from '@donotdev/core';
 import type { EntityCardListProps } from '@donotdev/core';
@@ -58,7 +58,6 @@ function isSoldStatus(value: unknown): boolean {
   return n === 'sold' || n === 'vendu';
 }
 
-import type { ReactElement } from 'react';
 
 /** Props for the CarCardListTemplate component. */
 export interface CarCardListTemplateProps extends Omit<
@@ -119,8 +118,6 @@ export interface CarCardListTemplateProps extends Omit<
  */
 export function CarCardListTemplate({
   entity,
-  title,
-  description,
   basePath,
   onClick,
   cols = [1, 2, 3, 4],
@@ -141,20 +138,15 @@ export function CarCardListTemplate({
   hideSection = false,
   statusField,
 }: CarCardListTemplateProps) {
-  // Safe guard: isCrudModuleAvailable is a module-level constant (immutable after load).
-
   if (!isCrudModuleAvailable) return null;
 
   const base = basePath ?? `/${entity.collection}`;
   const collection = entity.collection;
-  // Entity + crud so formatValue can resolve crud:price.* etc.
   const { t, i18n } = useTranslation([entity.namespace, 'crud']);
   const { t: tCrud } = useTranslation('crud');
 
-  // Resolve locale for non-currency formatting (mileage, etc.)
   const resolvedLocale = locale || i18n?.language?.replace('_', '-') || 'en-US';
 
-  // Breakpoint-aware skeleton count: 3 rows at current breakpoint
   const bp = useBreakpoint('current');
   const bpIndex: Record<string, number> = {
     mobile: 0,
@@ -174,7 +166,6 @@ export function CarCardListTemplate({
     return candidates.find((name) => entity.fields[name] != null) ?? 'status';
   }, [statusField, entity.fields]);
 
-  // Data fetching
   const {
     data: listData,
     loading,
@@ -182,17 +173,14 @@ export function CarCardListTemplate({
   } = useCrudCardList(entity, { staleTime, barSort: false });
   const rawData = listData?.items || [];
 
-  // Favorites - always enabled
   const { isFavorite, toggleFavorite, favoritesFilter } = useEntityFavorites({
     collection,
   });
 
-  // Favorites toggle + filters from CrudStore (persists across navigation)
   const { showFavoritesOnly, setShowFavoritesOnly, filters } = useCrudFilters({
     collection,
   });
 
-  // Apply filters
   const applyFilters = useCallback(
     (item: Record<string, unknown>): boolean => {
       if (Object.keys(filters).length === 0) return true;
@@ -206,7 +194,6 @@ export function CarCardListTemplate({
     [filters, entity.fields]
   );
 
-  // Filtered data (including favorites)
   const data = useMemo(() => {
     let result = rawData;
     result = result.filter(applyFilters);
@@ -223,7 +210,6 @@ export function CarCardListTemplate({
 
   return (
     <>
-      {/* Filters Section */}
       {!hideFilters && (
         <Section
           title={tCrud('filters.title', {
@@ -233,7 +219,6 @@ export function CarCardListTemplate({
           defaultOpen={true}
         >
           <Stack direction="column">
-            {/* Favorites Toggle */}
             <Button
               variant={showFavoritesOnly ? 'primary' : 'outline'}
               icon={<Heart size={18} />}
@@ -248,13 +233,12 @@ export function CarCardListTemplate({
               entity={entity}
               data={rawData}
               fieldsToFilter={getListCardFieldNames(entity)}
-              hideSort // this template renders the raw rows, no sort applies
+              hideSort
             />
           </Stack>
         </Section>
       )}
 
-      {/* Results: grid only when hideSection, otherwise wrapped in Section */}
       {(() => {
         const resultsContent = loading ? (
           <Grid cols={cols}>
@@ -305,7 +289,6 @@ export function CarCardListTemplate({
           <Grid cols={cols}>
             {data.map((item: Record<string, unknown>) => {
               if (item == null) return null;
-              // The first picture: a URL (Firebase list rows) or the full + thumbnail pair
               const image = [
                 item[imageField],
               ].flat()[0] as CardCoverImage | null;
@@ -342,7 +325,6 @@ export function CarCardListTemplate({
 
               const itemIsFavorite = isFavorite(item.id as string);
 
-              // Format fields using shared formatter (handles select/radio/switch, i18n, etc.)
               const transmissionFieldConfig = entity.fields[transmissionField];
               const fuelTypeFieldConfig = entity.fields[fuelTypeField];
 
@@ -360,7 +342,6 @@ export function CarCardListTemplate({
                     })
                   : null;
 
-              // Title: Make + Model
               const title = [make, model].filter(Boolean).join(' ');
 
               const cardBody = (
@@ -370,21 +351,18 @@ export function CarCardListTemplate({
                   )}
 
                   <Stack direction="column" gap="tight">
-                    {/* Title: Make/Model */}
                     {title && (
                       <Text level="h4" weight="semibold">
                         {title}
                       </Text>
                     )}
 
-                    {/* Subtitle */}
                     {subtitle && (
                       <Text variant="muted" level="small">
                         {subtitle}
                       </Text>
                     )}
 
-                    {/* Price - aligned end (price field type: amount, currency, discountPercent) */}
                     {priceValue != null &&
                       priceFieldConfig != null &&
                       (() => {
@@ -415,13 +393,11 @@ export function CarCardListTemplate({
                         );
                       })()}
 
-                    {/* Specs with icons */}
                     <Stack
                       direction="column"
                       gap="tight"
                       style={{ marginTop: 'var(--gap-sm)' }}
                     >
-                      {/* Year / Mileage */}
                       {(year || mileage) && (
                         <Stack direction="row" gap="tight" align="center">
                           {year && (
@@ -450,12 +426,11 @@ export function CarCardListTemplate({
                                   }
                                   try {
                                     return (
-                                      new Intl.NumberFormat(
+                                      numberFormat(
                                         resolvedLocale
                                       ).format(mileageNum) + ' km'
                                     );
                                   } catch {
-                                    // Invalid locale fallback
                                     return String(mileageNum) + ' km';
                                   }
                                 })()}
@@ -465,7 +440,6 @@ export function CarCardListTemplate({
                         </Stack>
                       )}
 
-                      {/* FuelType - Transmission */}
                       {(fuelTypeDisplay || transmissionDisplay) && (
                         <Stack direction="row" gap="tight" align="center">
                           {fuelTypeDisplay && (

@@ -1,5 +1,3 @@
-// packages/templates/src/legal/index.ts
-
 /**
  * @fileoverview Legal Templates Barrel Exports
  * @description Barrel exports for legal-related template components

@@ -1,5 +1,3 @@
-// packages/templates/src/blog/index.ts
-
 /**
  * @fileoverview Blog utilities and components
  * @description Convention-based blog system using markdown files with frontmatter.

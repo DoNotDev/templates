@@ -1,42 +1,48 @@
 'use client';
-// packages/templates/src/chatbot/ChatbotCapabilitiesSection.tsx
 
 /**
- * @fileoverview The console's capabilities: what the bot and the API can do, for whom, on or off
- * @description Over the admin function's `botCapabilities`, in three short lists instead of one
- * long table: the tables (a matrix, one line per table, one column per verb: browse, search, get,
+ * @fileoverview The Edit page's Actions tab (who sets the bot up): what the bot and the API can do, for whom, on or off
+ * @description The actions run and their errors over a period, then `botCapabilities` in three
+ * short lists: the tables (a matrix, one line per table, one column per verb: browse, search, get,
  * update; in each cell the table offers, a green check or a red cross button that flips the verb
  * in the draft, beside an eye that opens its detail, and « — » where the table does not offer the
  * verb), the app's own actions and the framework's conversation capabilities (one line each:
- * its title (a link that opens its detail), where it is offered (button, chat, API), who it is for,
+ * its title (a link that opens its detail), what starts it (text, button, call), who it is for,
  * calls with errors in red below, the check / cross). Who it is for: the personas as badges, then the
  * conditions they depend on in words. A check or cross is saved in the draft at once
  * (`save({ capabilityEdits })`: that row only, the `ai_bots` CRUD); the published state shows
- * beside it while they differ. The pages read so far are one query (« Load more » adds a page; a
- * new period keeps the rows on screen while it loads). The eye or the title opens a side panel: who it is
+ * beside it while they differ. The eye or the title opens a side panel: who it is
  * for, where it is set (the app's AI definition, in code: the rule is read there, not changed
  * here), the approval mode where the capability has an approval step, then, folded, the
- * technical details (MCP name, HTTP API, kind, schemas), and a link to its texts.
+ * technical details (MCP name, HTTP API, kind, schemas), and a link to its texts. The period and
+ * the open action are the URL's (`EDIT_QUERY`).
  *
- * @version 0.4.0
- * @since 0.5.0
+ * @version 0.5.3
+ * @since 0.5.3
  * @author AMBROISE PARK Consulting
  */
 
-import { useState } from 'react';
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  Check,
+  Eye,
+  Minus,
+  X,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { Check, Eye, X } from 'lucide-react';
 
 import {
-  Alert,
   Badge,
   Button,
   Card,
   Collapsible,
   DataTable,
   DescriptionList,
+  Grid,
   JsonViewer,
+  Select,
   Sheet,
   Spinner,
   Stack,
@@ -44,34 +50,33 @@ import {
   ToggleGroup,
 } from '@donotdev/components';
 import type { TableColumn } from '@donotdev/components';
-import { AI_APPROVAL_MODES, useQueryClient, useTranslation } from '@donotdev/core';
-import type {
-  BotCapabilityRow,
-  BotDraftEdits,
-  CapabilityIssue,
-} from '@donotdev/core';
-import { CrudLoadError } from '@donotdev/ui';
+import { AI_APPROVAL_MODES, useMutation, useTranslation } from '@donotdev/core';
+import type { BotCapabilityRow, BotDraftEdits, BotStats } from '@donotdev/core';
+import { CrudLoadError, useQueryParams } from '@donotdev/ui';
 
 import {
-  botCapabilityPagesKey,
-  ConsoleHeading,
-  ConsoleRefusal,
-  useBotCapabilityPages,
+  ConsoleWriteError,
+  useAIAdmin,
+  useBotCapabilityList,
   useBotConsole,
-  useConsoleNav,
-  useConsoleTarget,
 } from './BotConsole';
-import type { BotCapabilityPages } from './BotConsole';
-import { PeriodSelect } from './ChatbotOverviewSection';
-import { ConsoleScope } from './ConsoleScope';
-import type { ChatbotSectionProps } from './ConsoleScope';
 import {
   audienceSummary,
   capabilityGroups,
   capabilityKind,
   CAPABILITY_VERBS,
+  EDIT_QUERY,
+  statsKpis,
 } from './consoleModel';
-import type { AudienceSummary, CapabilityTableLine } from './consoleModel';
+import type {
+  AudienceSummary,
+  CapabilityTableLine,
+  EditTab,
+  Kpi,
+} from './consoleModel';
+
+/** The periods offered, in days. */
+const PERIODS = [7, 30, 90] as const;
 
 /** The period read first, in days. */
 const DEFAULT_PERIOD = 30;
@@ -80,64 +85,39 @@ const DEFAULT_PERIOD = 30;
 type PersonaLabels = ReadonlyMap<string, string>;
 
 /** The badge of each kind of capability. */
-const KIND_BADGE = { read: 'muted', write: 'warning', destructive: 'destructive' } as const;
+const KIND_BADGE = {
+  read: 'muted',
+  write: 'warning',
+  destructive: 'destructive',
+} as const;
 
 /**
- * What the bot and the API can do, switched in the draft. In `ChatbotConsoleTemplate`, or alone
- * on an admin page.
+ * What the bot and the API can do, switched in the draft.
  *
- * @param props - When alone: the bot, the `ai` function, the entities, the sections' pages
- * @returns The section
+ * @returns The tab
  */
-export function ChatbotCapabilitiesSection(props: ChatbotSectionProps) {
-  return (
-    <ConsoleScope {...props}>
-      <Capabilities />
-    </ConsoleScope>
-  );
-}
-
-function Capabilities() {
-  const { t, language } = useTranslation('ai');
-  const queryClient = useQueryClient();
+export function ActionsTab() {
+  const { t } = useTranslation('ai');
   const { save } = useBotConsole();
-  const { adminFunction } = useConsoleTarget();
-  const [days, setDays] = useState<number>(DEFAULT_PERIOD);
-  const [pages, setPages] = useState(1);
-  const list = useBotCapabilityPages(days, pages);
-  // the capability whose switch or mode is being saved
-  const [busy, setBusy] = useState<string | null>(null);
-  const [issues, setIssues] = useState<readonly CapabilityIssue[]>([]);
-  const [openName, setOpenName] = useState<string | null>(null);
-  // a failed « Load more »: the pages already read stay (cached), the error with them
-  const earlier =
-    list.error && pages > 1
-      ? queryClient.getQueryData<BotCapabilityPages>(botCapabilityPagesKey(adminFunction, days, pages - 1, language))
-      : undefined;
-  const data = list.data ?? earlier;
-  const rows = data?.capabilities ?? [];
-  const personas: PersonaLabels = new Map((data?.personas ?? []).map((persona) => [persona.id, persona.label]));
-
-  /** A new period reads its first page again. */
-  const choose = (next: number) => {
-    setDays(next);
-    setPages(1);
-  };
-
+  const { query, setQueries } = useQueryParams();
+  const days =
+    PERIODS.find((period) => String(period) === query.get(EDIT_QUERY.days)) ??
+    DEFAULT_PERIOD;
+  const list = useBotCapabilityList(days);
+  const stats = useAIAdmin<BotStats>('stats', { days }, { keepPrevious: true });
   /** Saves one capability's switch or approval mode in the draft. */
-  const change = async (edit: NonNullable<BotDraftEdits['capabilityEdits']>[number]) => {
-    setBusy(edit.name);
-    setIssues([]);
-    try {
-      await save({ capabilityEdits: [edit] });
-    } catch (error) {
-      setIssues(
-        error instanceof ConsoleRefusal ? error.issues : [{ message: t('chatbotAdmin.console.saveFailed') }]
-      );
-    } finally {
-      setBusy(null);
-    }
-  };
+  const change = useMutation({
+    mutationFn: (edit: NonNullable<BotDraftEdits['capabilityEdits']>[number]) =>
+      save({ capabilityEdits: [edit] }),
+  });
+  const { data } = list;
+  const rows = data?.capabilities ?? [];
+  const personas: PersonaLabels = new Map(
+    (data?.personas ?? []).map((persona) => [persona.id, persona.label])
+  );
+
+  const show = (name: string | null) =>
+    setQueries({ [EDIT_QUERY.action]: name }, { preserveScroll: true });
 
   const published = (differs: boolean, text: string) =>
     differs ? (
@@ -147,12 +127,16 @@ function Capabilities() {
     ) : null;
 
   const onOff = (on: boolean) =>
-    on ? t('chatbotAdmin.console.capabilities.on') : t('chatbotAdmin.console.capabilities.off');
+    on
+      ? t('chatbotAdmin.console.capabilities.on')
+      : t('chatbotAdmin.console.capabilities.off');
 
   /** Who a line is for, as the tooltip of its check: the personas, then the conditions. */
   const audienceTitle = (rows: readonly BotCapabilityRow[]) => {
     const summary = audienceSummary(rows);
-    const names = [...summary.audiences, ...summary.undecided].map((id) => personas.get(id) ?? id);
+    const names = [...summary.audiences, ...summary.undecided].map(
+      (id) => personas.get(id) ?? id
+    );
     const who =
       names.length > 0
         ? names.join(', ')
@@ -170,17 +154,23 @@ function Capabilities() {
         variant={on ? 'success' : 'destructive'}
         display="compact"
         icon={on ? Check : X}
-        disabled={busy !== null}
+        disabled={change.isPending}
         tooltip={audienceTitle([row])}
-        aria-label={t('chatbotAdmin.console.capabilities.toggle', { title: label, state: onOff(on) })}
-        onClick={() => void change({ name: row.name, enabled: !on })}
+        aria-label={t('chatbotAdmin.console.capabilities.toggle', {
+          title: label,
+          state: onOff(on),
+        })}
+        onClick={() => change.mutate({ name: row.name, enabled: !on })}
       />
     );
   };
 
   /** « Published: … » under a check or cross while the draft differs from the published state. */
   const publishedEnabled = (row: BotCapabilityRow) =>
-    published(row.enabled.draft !== row.enabled.published, onOff(row.enabled.published));
+    published(
+      row.enabled.draft !== row.enabled.published,
+      onOff(row.enabled.published)
+    );
 
   /** The eye: opens a capability's detail. */
   const eye = (row: BotCapabilityRow, label: string) => (
@@ -189,7 +179,7 @@ function Capabilities() {
       display="compact"
       icon={Eye}
       aria-label={t('chatbotAdmin.console.capabilities.open', { title: label })}
-      onClick={() => setOpenName(row.name)}
+      onClick={() => show(row.name)}
     />
   );
 
@@ -212,13 +202,17 @@ function Capabilities() {
           type="single"
           size="sm"
           variant="outline"
-          aria-label={t('chatbotAdmin.console.capabilities.approvalOf', { title: row.title })}
+          aria-label={t('chatbotAdmin.console.capabilities.approvalOf', {
+            title: row.title,
+          })}
           value={row.approval.draft}
-          disabled={busy !== null}
+          disabled={change.isPending}
           onValueChange={(value: string) => {
-            // pressing the active mode again leaves it as it is (no empty mode)
-            const mode = AI_APPROVAL_MODES.find((candidate) => candidate === value);
-            if (mode && mode !== row.approval.draft) void change({ name: row.name, approval: mode });
+            const mode = AI_APPROVAL_MODES.find(
+              (candidate) => candidate === value
+            );
+            if (mode && mode !== row.approval.draft)
+              change.mutate({ name: row.name, approval: mode });
           }}
           items={AI_APPROVAL_MODES.map((mode) => ({
             value: mode,
@@ -226,20 +220,34 @@ function Capabilities() {
           }))}
         />
         <Text as="span" variant="muted" level="small">
-          {t(`chatbotAdmin.console.capabilities.approvalSource.${row.approval.draftSource}`)}
+          {t(
+            `chatbotAdmin.console.capabilities.approvalSource.${row.approval.draftSource}`
+          )}
         </Text>
         {row.approval.draftSource === 'editor' ? (
-          <Button variant="link" disabled={busy !== null} onClick={() => void change({ name: row.name, approval: null })}>
+          <Button
+            variant="link"
+            disabled={change.isPending}
+            onClick={() => change.mutate({ name: row.name, approval: null })}
+          >
             {t('chatbotAdmin.console.capabilities.useCode', {
-              mode: t(`chatbotAdmin.console.capabilities.approval.${row.approval.code}`),
+              mode: t(
+                `chatbotAdmin.console.capabilities.approval.${row.approval.code}`
+              ),
             })}
           </Button>
         ) : null}
         {published(
-          row.approval.draft !== row.approval.published || row.approval.draftSource !== row.approval.publishedSource,
-          t(`chatbotAdmin.console.capabilities.approvalPublished.${row.approval.publishedSource}`, {
-            mode: t(`chatbotAdmin.console.capabilities.approval.${row.approval.published}`),
-          })
+          row.approval.draft !== row.approval.published ||
+            row.approval.draftSource !== row.approval.publishedSource,
+          t(
+            `chatbotAdmin.console.capabilities.approvalPublished.${row.approval.publishedSource}`,
+            {
+              mode: t(
+                `chatbotAdmin.console.capabilities.approval.${row.approval.published}`
+              ),
+            }
+          )
         )}
       </Stack>
     ) : null;
@@ -263,7 +271,9 @@ function Capabilities() {
       hideOnPhone: true,
       sortable: false,
       width: '12rem',
-      render: (_value, line) => <Audiences summary={audienceSummary(line.rows)} personas={personas} />,
+      render: (_value, line) => (
+        <Audiences summary={audienceSummary(line.rows)} personas={personas} />
+      ),
     },
     ...CAPABILITY_VERBS.map((verb) => ({
       key: verb,
@@ -313,8 +323,10 @@ function Capabilities() {
       render: (_value, row) => (
         <Button
           variant="link"
-          aria-label={t('chatbotAdmin.console.capabilities.open', { title: row.title })}
-          onClick={() => setOpenName(row.name)}
+          aria-label={t('chatbotAdmin.console.capabilities.open', {
+            title: row.title,
+          })}
+          onClick={() => show(row.name)}
         >
           {row.title}
         </Button>
@@ -322,16 +334,18 @@ function Capabilities() {
     },
     {
       key: 'where',
-      title: t('chatbotAdmin.console.capabilities.columns.where'),
+      title: t('chatbotAdmin.console.capabilities.columns.startedBy'),
       sortable: false,
-      render: (_value, row) => <OfferedOn row={row} />,
+      render: (_value, row) => <StartedBy row={row} />,
     },
     {
       key: 'audiences',
       title: t('chatbotAdmin.console.capabilities.columns.audiences'),
       hideOnPhone: true,
       sortable: false,
-      render: (_value, row) => <Audiences summary={audienceSummary([row])} personas={personas} />,
+      render: (_value, row) => (
+        <Audiences summary={audienceSummary([row])} personas={personas} />
+      ),
     },
     {
       key: 'calls',
@@ -360,34 +374,49 @@ function Capabilities() {
     { key: 'conversation', rows: groups.conversation },
   ] as const;
 
-  const open = rows.find((row) => row.name === openName) ?? null;
+  const open = rows.find((row) => row.name === query.get(EDIT_QUERY.action));
 
   if (list.isLoading) return <Spinner overlay />;
 
   return (
     <Stack gap="large">
-      <ConsoleHeading
-        title={t('chatbotAdmin.console.sections.capabilities')}
-        description={t('chatbotAdmin.console.descriptions.capabilities')}
-        actions={<PeriodSelect days={days} onDays={choose} />}
-      />
-      {issues.length > 0 ? (
-        <Alert
-          variant="error"
-          title={t('chatbotAdmin.console.saveRefused')}
-          description={issues.map((issue) => issue.message).join('\n')}
+      <Stack direction="row" justify="end">
+        <Select
+          label={t('chatbotAdmin.console.period.label')}
+          value={String(days)}
+          onValueChange={(value) =>
+            setQueries(
+              { [EDIT_QUERY.days]: value },
+              { replace: true, preserveScroll: true }
+            )
+          }
+          options={PERIODS.map((period) => ({
+            value: String(period),
+            label: t('chatbotAdmin.console.period.days', { days: period }),
+          }))}
+        />
+      </Stack>
+      {stats.error ? (
+        <CrudLoadError
+          error={stats.error}
+          entity={t('chatbotAdmin.console.overview.kpis.calls')}
+          onRetry={() => stats.refetch()}
         />
       ) : null}
+      {stats.data ? <Kpis stats={stats.data} /> : null}
+      <ConsoleWriteError error={change.error} />
       {list.error ? (
         <CrudLoadError
           error={list.error}
-          entity={t('chatbotAdmin.console.sections.capabilities')}
+          entity={t('chatbotAdmin.console.tabs.actions')}
           onRetry={() => list.refetch()}
         />
       ) : null}
       {data ? (
         <>
-          {rows.length === 0 ? <Text variant="muted">{t('chatbotAdmin.empty')}</Text> : null}
+          {rows.length === 0 ? (
+            <Text variant="muted">{t('chatbotAdmin.empty')}</Text>
+          ) : null}
           {groups.tables.length > 0 ? (
             <Stack gap="medium">
               <Text as="h3" level="h5" weight="semibold">
@@ -417,32 +446,97 @@ function Capabilities() {
               </Stack>
             ) : null
           )}
-          {data.hasMore && !list.error ? (
-            <Stack direction="row">
-              <Button variant="outline" loading={list.isPlaceholderData} onClick={() => setPages((n) => n + 1)}>
-                {t('chatbotAdmin.more')}
-              </Button>
-            </Stack>
-          ) : null}
         </>
       ) : null}
       {open ? (
-        <Sheet open onOpenChange={(next) => (next ? undefined : setOpenName(null))} title={open.title}>
-          <CapabilityDetail row={open} personas={personas} approval={approvalOf(open)} />
+        <Sheet
+          open
+          onOpenChange={(next) => (next ? undefined : show(null))}
+          title={open.title}
+        >
+          <CapabilityDetail
+            row={open}
+            personas={personas}
+            approval={approvalOf(open)}
+          />
         </Sheet>
       ) : null}
     </Stack>
   );
 }
 
+/** The actions run and their errors over the period, each with its change. */
+function Kpis({ stats }: { stats: BotStats }) {
+  const { t, language } = useTranslation('ai');
+  return (
+    <Grid cols={[1, 2, 2, 2]} gap="medium">
+      {statsKpis(stats).map((kpi) => (
+        <Card
+          key={kpi.key}
+          title={t(`chatbotAdmin.console.overview.kpis.${kpi.key}`)}
+        >
+          <Stack direction="row" align="center" gap="tight" wrap="wrap">
+            <Text as="span" level="h3" weight="bold">
+              {kpi.value.toLocaleString(language)}
+            </Text>
+            <TrendBadge trend={kpi.trend} />
+          </Stack>
+        </Card>
+      ))}
+    </Grid>
+  );
+}
+
+/** A figure's change from the previous period: arrow and change, green when good news. */
+function TrendBadge({ trend }: { trend: Kpi['trend'] }) {
+  const { t } = useTranslation('ai');
+  if (!trend) return null;
+  const sign = trend.delta > 0 ? '+' : '';
+  const label =
+    trend.direction === 'flat'
+      ? t('chatbotAdmin.console.overview.trend.flat')
+      : trend.percent === null
+        ? t('chatbotAdmin.console.overview.trend.count', {
+            value: `${sign}${trend.delta}`,
+          })
+        : t('chatbotAdmin.console.overview.trend.percent', {
+            value: `${sign}${trend.percent}`,
+          });
+  const Icon =
+    trend.direction === 'up'
+      ? ArrowUpRight
+      : trend.direction === 'down'
+        ? ArrowDownRight
+        : Minus;
+  return (
+    <Badge
+      variant={
+        trend.good === null ? 'muted' : trend.good ? 'success' : 'destructive'
+      }
+      tooltip={t('chatbotAdmin.console.overview.trend.tooltip')}
+    >
+      <Icon size={12} aria-hidden />
+      {label}
+    </Badge>
+  );
+}
+
 /** Who a line is for: the personas it holds for or may hold for as badges, then its conditions in words. */
-function Audiences({ summary, personas }: { summary: AudienceSummary; personas: PersonaLabels }) {
+function Audiences({
+  summary,
+  personas,
+}: {
+  summary: AudienceSummary;
+  personas: PersonaLabels;
+}) {
   const { t } = useTranslation('ai');
   const ids = [...summary.audiences, ...summary.undecided];
   if (ids.length === 0 && summary.conditions.length === 0) {
     return (
       <Text as="span" variant="muted" level="small">
-        {summary.everyone ? t('chatbotAdmin.console.everyone') : t('chatbotAdmin.console.none')}
+        {summary.everyone
+          ? t('chatbotAdmin.console.everyone')
+          : t('chatbotAdmin.console.none')}
       </Text>
     );
   }
@@ -462,14 +556,14 @@ function Audiences({ summary, personas }: { summary: AudienceSummary; personas: 
   );
 }
 
-/** Where a capability is offered, one outline badge per place. */
-function OfferedOn({ row }: { row: BotCapabilityRow }) {
+/** What starts a capability, one outline badge each. */
+function StartedBy({ row }: { row: BotCapabilityRow }) {
   const { t } = useTranslation('ai');
   return (
     <Stack direction="row" gap="tight" wrap="wrap" align="center">
-      {row.offeredOn.map((place) => (
-        <Badge key={place} as="span" variant="outline">
-          {t(`chatbotAdmin.console.capabilities.offeredOn.${place}`)}
+      {row.startedBy.map((start) => (
+        <Badge key={start} as="span" variant="outline">
+          {t(`chatbotAdmin.console.capabilities.startedBy.${start}`)}
         </Badge>
       ))}
     </Stack>
@@ -478,7 +572,7 @@ function OfferedOn({ row }: { row: BotCapabilityRow }) {
 
 /**
  * A capability's detail: who it is for, where it is set (the app's AI definition: a code change),
- * its approval mode, then folded the technical details (names, kind, where it is offered, schemas), and its texts.
+ * its approval mode, then folded the technical details (names, kind, what starts it, schemas), and its texts.
  */
 function CapabilityDetail({
   row,
@@ -491,16 +585,26 @@ function CapabilityDetail({
   approval: ReactNode;
 }) {
   const { t } = useTranslation('ai');
-  const go = useConsoleNav();
+  const { setQueries } = useQueryParams();
   return (
     <Stack gap="large">
       {row.description ? <Text>{row.description}</Text> : null}
-      <Card title={t('chatbotAdmin.console.capabilities.detail.forWhom')} titleAs="h4">
+      <Card
+        title={t('chatbotAdmin.console.capabilities.detail.forWhom')}
+        titleAs="h4"
+      >
         <Audiences summary={audienceSummary([row])} personas={personas} />
       </Card>
-      <Card title={t('chatbotAdmin.console.capabilities.detail.whereSet')} titleAs="h4">
+      <Card
+        title={t('chatbotAdmin.console.capabilities.detail.whereSet')}
+        titleAs="h4"
+      >
         <Stack gap="tight">
-          <Text>{t('chatbotAdmin.console.capabilities.detail.whereSetText', { name: row.name })}</Text>
+          <Text>
+            {t('chatbotAdmin.console.capabilities.detail.whereSetText', {
+              name: row.name,
+            })}
+          </Text>
           <Text as="code" level="small">
             {row.when ?? t('chatbotAdmin.console.everyone')}
           </Text>
@@ -509,8 +613,15 @@ function CapabilityDetail({
           </Text>
         </Stack>
       </Card>
-      <Card title={t('chatbotAdmin.console.capabilities.columns.approval')} titleAs="h4">
-        {approval ?? <Text variant="muted">{t('chatbotAdmin.console.capabilities.approval.none')}</Text>}
+      <Card
+        title={t('chatbotAdmin.console.capabilities.columns.approval')}
+        titleAs="h4"
+      >
+        {approval ?? (
+          <Text variant="muted">
+            {t('chatbotAdmin.console.capabilities.approval.none')}
+          </Text>
+        )}
       </Card>
       <Collapsible
         trigger={t('chatbotAdmin.console.capabilities.detail.technical')}
@@ -533,7 +644,9 @@ function CapabilityDetail({
                 label: t('chatbotAdmin.console.capabilities.detail.path'),
                 value: (
                   <Text as="code" level="small">
-                    {row.verb ? `POST ai/${row.verb} { "table": "${row.table}" }` : `POST ai/${row.name}`}
+                    {row.verb
+                      ? `POST ai/${row.verb} { "table": "${row.table}" }`
+                      : `POST ai/${row.name}`}
                   </Text>
                 ),
               },
@@ -542,7 +655,9 @@ function CapabilityDetail({
                 value: (
                   <Stack direction="row" gap="tight" wrap="wrap">
                     <Badge as="span" variant={KIND_BADGE[capabilityKind(row)]}>
-                      {t(`chatbotAdmin.console.capabilities.kind.${capabilityKind(row)}`)}
+                      {t(
+                        `chatbotAdmin.console.capabilities.kind.${capabilityKind(row)}`
+                      )}
                     </Badge>
                     {row.browser ? (
                       <Badge as="span" variant="outline">
@@ -558,13 +673,15 @@ function CapabilityDetail({
                 ),
               },
               {
-                label: t('chatbotAdmin.console.capabilities.columns.where'),
-                value: <OfferedOn row={row} />,
+                label: t('chatbotAdmin.console.capabilities.columns.startedBy'),
+                value: <StartedBy row={row} />,
               },
               ...(row.dependsOn.length > 0
                 ? [
                     {
-                      label: t('chatbotAdmin.console.capabilities.detail.dependsOn'),
+                      label: t(
+                        'chatbotAdmin.console.capabilities.detail.dependsOn'
+                      ),
                       value: row.dependsOn.join(', '),
                     },
                   ]
@@ -585,13 +702,21 @@ function CapabilityDetail({
           ) : null}
         </Stack>
       </Collapsible>
-      {go?.href('texts') !== undefined ? (
-        <Stack direction="row">
-          <Button variant="outline" intent="edit" onClick={() => go('texts', { capability: row.name })}>
-            {t('chatbotAdmin.console.capabilities.detail.editTexts')}
-          </Button>
-        </Stack>
-      ) : null}
+      <Stack direction="row">
+        <Button
+          variant="outline"
+          intent="edit"
+          onClick={() =>
+            setQueries({
+              [EDIT_QUERY.tab]: 'texts' satisfies EditTab,
+              [EDIT_QUERY.capability]: row.name,
+              [EDIT_QUERY.action]: null,
+            })
+          }
+        >
+          {t('chatbotAdmin.console.capabilities.detail.editTexts')}
+        </Button>
+      </Stack>
     </Stack>
   );
 }

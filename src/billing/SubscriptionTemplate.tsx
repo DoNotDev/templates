@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/billing/SubscriptionTemplate.tsx
 
 /**
  * @fileoverview Subscription page template.
@@ -141,12 +140,10 @@ export function SubscriptionTemplate({
     );
   }
 
-  // Filter plans by billing interval
   const filteredPlans = plans.filter(
     (plan) => plan.interval === billingInterval
   );
 
-  // Auto-responsive grid based on plan count
   const getGridProps = () => {
     const count = filteredPlans.length;
     if (count === 1)
@@ -160,18 +157,15 @@ export function SubscriptionTemplate({
       return { cols: 3 as const, className: 'dndev-grid-responsive-1-3' };
     if (count === 4)
       return { cols: 4 as const, className: 'dndev-grid-responsive-1-2-4' };
-    // 5+ plans: responsive grid
     return { cols: 4 as const, className: 'dndev-grid-responsive-1-2-3-4' };
   };
 
   return (
     <PageContainer variant="standard">
-      {/* Header */}
       <HeroSection
         title={title || t('billing:templates.subscription.title')}
         subtitle={subtitle || t('billing:templates.subscription.subtitle')}
       >
-        {/* Billing Toggle */}
         <Stack direction="row" align="center" justify="center">
           <Text
             as="span"
@@ -208,7 +202,6 @@ export function SubscriptionTemplate({
         </Stack>
       </HeroSection>
 
-      {/* Plans Grid - Auto-responsive based on plan count */}
       <Section tone="muted">
         {filteredPlans.length === 0 ? (
           <Stack align="center" gap="medium">
@@ -255,7 +248,6 @@ export function SubscriptionTemplate({
         )}
       </Section>
 
-      {/* Footer CTA */}
       <CallToAction
         tone="ghost"
         title={t('billing:templates.subscription.cta.title')}

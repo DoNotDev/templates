@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/SettingsTemplate.tsx
 
 /**
  * @fileoverview Settings Template Component
@@ -14,7 +13,7 @@
 import { Globe, Bell, Palette } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { Card, Section, Stack, Switch, Tabs, Text } from '@donotdev/components';
+import { Card, Stack, Switch, Tabs, Text } from '@donotdev/components';
 import type { TabItem } from '@donotdev/components';
 import { useTranslation } from '@donotdev/core';
 import { useLayout, useTheme } from '@donotdev/core';
@@ -98,10 +97,6 @@ export function SettingsTemplate({
     </PageContainer>
   );
 }
-
-// ============================================================================
-// TAB CONTENT COMPONENTS (internal)
-// ============================================================================
 
 interface TabProps {
   t: (key: string) => string;

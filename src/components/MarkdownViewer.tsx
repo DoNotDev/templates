@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/components/MarkdownViewer.tsx
 
 /**
  * @fileoverview MarkdownViewer component

@@ -1,5 +1,3 @@
-// packages/templates/src/billing/billingImports.ts
-
 /**
  * @fileoverview Safe import hub for @donotdev/billing in templates
  * @description Single module-level NAMED import (never a namespace: it keeps the whole
@@ -24,9 +22,6 @@ import {
   SubscriptionManager,
 } from '@donotdev/billing';
 
-export { isBillingModuleAvailable } from './billingAvailable';
-
-// --- Components ---
 export {
   StripeCheckoutButton,
   ProductCard,

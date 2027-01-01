@@ -1,5 +1,3 @@
-// packages/templates/src/chatbot/testModel.ts
-
 /**
  * @fileoverview The console's Test section: its transport and the turns it records
  * @description The test pane runs the real widget on a store of its own (`createChatbotStore`,
@@ -15,9 +13,9 @@
  * @author AMBROISE PARK Consulting
  */
 
+import type { BrowserHandler, ChatbotTransport } from '@donotdev/ai/chatbot';
 import { DoNotDevError } from '@donotdev/core';
 import type { AITestDebug, AITestMode } from '@donotdev/core';
-import type { BrowserHandler, ChatbotTransport } from '@donotdev/ai/chatbot';
 
 /**
  * What a test request was: the conversation's opening (the first `list`, or « New »), a typed
@@ -45,7 +43,8 @@ export type TestRecord = (turn: Omit<TestTurn, 'seq'>) => void;
 
 /** The server's code of a failed request, null when no server answered. */
 function codeOf(error: unknown): string | null {
-  const code: unknown = error instanceof DoNotDevError ? error.details?.serverCode : undefined;
+  const code: unknown =
+    error instanceof DoNotDevError ? error.details?.serverCode : undefined;
   return typeof code === 'string' ? code : null;
 }
 
@@ -60,7 +59,11 @@ function codeOf(error: unknown): string | null {
  * @param record - Receives each turn
  * @returns The transport for the test store's `configure`
  */
-export function testTransport(base: ChatbotTransport, test: AITestMode, record: TestRecord): ChatbotTransport {
+export function testTransport(
+  base: ChatbotTransport,
+  test: AITestMode,
+  record: TestRecord
+): ChatbotTransport {
   const failed = (kind: TestTurnKind, label: string) => (error: unknown) => {
     record({ kind, label, debug: null, error: codeOf(error) });
     throw error;
@@ -68,21 +71,31 @@ export function testTransport(base: ChatbotTransport, test: AITestMode, record: 
   return {
     list: async (request) => {
       const opening = request.contextId === null || request.restart === true;
-      const result = await base.list({ ...request, test }).catch(failed('open', ''));
-      if (opening) record({ kind: 'open', label: '', debug: result._meta?.debug ?? null });
+      const result = await base
+        .list({ ...request, test })
+        .catch(failed('open', ''));
+      if (opening)
+        record({ kind: 'open', label: '', debug: result._meta?.debug ?? null });
       return result;
     },
     route: async (request) => {
-      const result = await base.route({ ...request, test }).catch(failed('route', request.text));
-      record({ kind: 'route', label: request.text, debug: result._meta?.debug ?? null });
+      const result = await base
+        .route({ ...request, test })
+        .catch(failed('route', request.text));
+      record({
+        kind: 'route',
+        label: request.text,
+        debug: result._meta?.debug ?? null,
+      });
       return result;
     },
     call: async (name, body, idempotencyKey) => {
-      const result = await base.call(name, { ...body, test }, idempotencyKey).catch(failed('call', name));
+      const result = await base
+        .call(name, { ...body, test }, idempotencyKey)
+        .catch(failed('call', name));
       record({ kind: 'call', label: name, debug: result._meta?.debug ?? null });
       return result;
     },
-    // a test write uploads nothing (the server asks for no file in test mode)
     upload: (target, file) => base.upload(target, file),
   };
 }
@@ -94,8 +107,11 @@ export function testTransport(base: ChatbotTransport, test: AITestMode, record: 
  * @param record - Receives each press
  * @returns The store's `browser` service
  */
-export function testBrowser(record: TestRecord): (name: string) => BrowserHandler {
-  return (name) => (args) => record({ kind: 'browser', label: name, debug: null, args });
+export function testBrowser(
+  record: TestRecord
+): (name: string) => BrowserHandler {
+  return (name) => (args) =>
+    record({ kind: 'browser', label: name, debug: null, args });
 }
 
 /** How a capability's gate turned out for the turn's facts. */
@@ -107,7 +123,9 @@ export type GateState = 'allowed' | 'off' | 'denied';
  * @param gate - One of `AITestDebug.capabilities`
  * @returns Its state
  */
-export function gateState(gate: AITestDebug['capabilities'][number]): GateState {
+export function gateState(
+  gate: AITestDebug['capabilities'][number]
+): GateState {
   if (gate.disabled) return 'off';
   return gate.allowed ? 'allowed' : 'denied';
 }

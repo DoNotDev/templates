@@ -1,5 +1,13 @@
 # @donotdev/templates
 
+## 0.5.3
+
+### Breaking Changes
+
+- **`AdminLandingTemplate`: the user callback gets `AuthUser | null`, no longer `any`.** Migration: `user?.role`.
+
+- **`ChatbotConsoleTemplate` is one page with two tabs, Review (what the bot did) and Edit (what it says and what it can do), in place of seven sections.** An app with one bot: its admins have all of it. One bot per tenant: a `user` of the tenant has Review alone, its `admin` also the answers, the buttons' labels and the texts, the app's `super` role everything. Removed: `ChatbotOverviewSection`, `ChatbotInboxSection`, `ChatbotScriptSection`, `ChatbotTextsSection`, `ChatbotCapabilitiesSection`, `ChatbotTestSection`, `ChatbotHistorySection`, `CHATBOT_CONSOLE_SECTIONS`, `paths`. Migration: an app that rendered the sections on their own pages renders `<ChatbotConsoleTemplate bot="…" />` on one; a link `?section=inbox&conversation=<id>` is `?conversation=<id>`; same version as `ai-admin`.
+
 ## 0.5.2
 
 ### Minor Changes
@@ -14,7 +22,7 @@
 
 ### Breaking Changes
 
-- **Chatbot console, Actions:** « Where » lists each place a capability is offered on (chat, button, API, MCP), in the list and in its panel, from the row's `offeredOn`; the button pickers propose only what is offered as a button. `capabilityChannels` and `CapabilityChannel` are removed. Migration: the console and the `ai-admin` function on the same version.
+- **Chatbot console, Actions:** « Started by » lists what starts a capability (typed text, button, call), in the list and in its panel, from the row's `startedBy`; the button pickers propose only what a button starts. `capabilityChannels` and `CapabilityChannel` are removed. Migration: the console and the `ai-admin` function on the same version.
 
 ## 0.5.0
 

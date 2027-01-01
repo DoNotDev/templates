@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/billing/CheckoutTemplate.tsx
 
 /**
  * @fileoverview Showcase checkout page template.
@@ -80,7 +79,6 @@ export function CheckoutPageTemplate({
 }: CheckoutPageTemplateProps) {
   const { shouldHide, isLoading } = useBillingVisibility();
   const { t } = useTranslation('billing');
-  // Same key resolution as useStripeBilling `checkout` (which receives both below)
   const billingConfigKey = configKey ?? billingOptions?.metadata?.billingConfigKey;
 
   if (shouldHide) {

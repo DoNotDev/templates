@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/ProfileTemplate.tsx
 
 /**
  * @fileoverview Profile Template Component
@@ -211,7 +210,6 @@ export function ProfileCard({
   const editButton = useRef<HTMLButtonElement>(null);
   const opened = useRef(false);
 
-  // Closing the editor gives focus back to the action that opened it.
   useEffect(() => {
     if (editing) opened.current = true;
     else if (opened.current) editButton.current?.focus();
@@ -236,9 +234,6 @@ export function ProfileCard({
     </Button>
   );
 
-  // With a label: a header row, the label then "Modifier" at the end. Without one, no row of
-  // its own: "Modifier" sits at the end of the summary's first line (an empty header row left
-  // a blank band above the first value, owner 2026-12-01).
   const header = label && (
     <Stack direction="row" align="center" justify="between" gap="medium">
       <Text as="h3" level="body" weight="semibold">
@@ -341,9 +336,6 @@ export function ProfileSection({
     <Grid cols={SECTION_ROW_COLS} areas={SECTION_ROW_AREAS} gap="medium" align="start">
       <GridArea name="head" overflow="visible">
         <Stack gap="tight">
-          {/* One step under the page title (PageTitle h2 size): the h4 size, semibold. At the
-              h3 size (renderCardHeader) the sections out-sized the title (owner 2026-12-01).
-              The danger zone: the same size in the destructive colour, no icon. */}
           <Stack direction="row" align="center" gap="tight">
             {icon && !danger && <Icon icon={icon} ariaHidden />}
             <Text
@@ -364,7 +356,6 @@ export function ProfileSection({
       </GridArea>
       <GridArea name="body" overflow="visible">
         {group ? (
-          // Stretched: cards side by side share one height (billing and delivery addresses)
           <Grid cols={SECTION_CARDS_COLS} gap="medium" align="stretch">
             {children}
           </Grid>
@@ -435,11 +426,9 @@ export function ProfileEntityCard<E extends AnyEntity>({
   onSaved,
   children,
 }: ProfileEntityCardProps<E>) {
-  // Safe guard: isCrudModuleAvailable is a module-level constant (immutable after load).
   if (!isCrudModuleAvailable) return null;
 
   const { t } = useTranslation([entity.namespace, 'crud', 'dndev']);
-  // The form's caller (EntityFormRenderer): an empty value it edits gets "Ajouter"
   const caller = useCaller();
   const descriptor = describeEntity(entity);
   // why: on edit, defaultValues is the stored row; read as a plain record for the summary
@@ -454,7 +443,6 @@ export function ProfileEntityCard<E extends AnyEntity>({
       return [];
     }
     const label = translateFieldLabel(name, config, t);
-    // A `displayValue` resolver shows something even for an empty value (formatValue)
     const addable =
       !config.options?.displayValue &&
       isEmptyFieldValue(values[name]) &&
@@ -846,8 +834,6 @@ export function ProfileTemplate({
   deleteDescription,
   children,
 }: ProfileTemplateProps) {
-  // Safe guard: isAuthModuleAvailable is a module-level constant (immutable after load).
-
   if (!isAuthModuleAvailable) return null;
 
   const { t } = useTranslation(namespace ? [namespace, 'dndev'] : 'dndev');
@@ -858,7 +844,6 @@ export function ProfileTemplate({
   const signOut = useAuth('signOut');
   const deletion = useDeleteAccount();
 
-  // Deleted: the login is gone (user null), the visitor lands on the home page.
   const deleteRequested = useRef(false);
   useEffect(() => {
     if (deleteRequested.current && !user) navigate(HOME_PATH);
@@ -883,14 +868,11 @@ export function ProfileTemplate({
 
   return (
     <PageContainer variant={pageVariant}>
-      {/* The page title as on the app's pages (the h1, the status, the subtitle), at the
-          settings size: the theme's h1 is hero-sized (owner 2026-12-01, D4) */}
       <PageTitle
         level="h2"
         title={title ?? displayName}
         meta={
           <Stack direction="row" align="center" gap="medium">
-            {/* A photo only: no initials bubble for an account without one */}
             {user?.photoURL && (
               <Avatar
                 src={user.photoURL}
@@ -909,7 +891,6 @@ export function ProfileTemplate({
         }
         actions={actions}
       />
-      {/* A Section, like the app's pages: their content edge (gutters) and bottom spacing */}
       <Section textAlign="start">
         <Stack gap="large">
           {alert}
@@ -1002,7 +983,6 @@ export function ProfileTemplate({
             </ProfileSection>
           )}
 
-          {/* The AI agents the user allowed, when the app has an MCP server (ConnectedAgents) */}
           {hasAgentServer() && (
             <ProfileSection
               icon={Bot}
@@ -1013,10 +993,8 @@ export function ProfileTemplate({
             </ProfileSection>
           )}
 
-          {/* App sections */}
           {children}
 
-          {/* Danger zone — last, apart from routine edits, consequences in plain words */}
           <ProfileSection
             icon={Trash2}
             title={t('templates.profile.dangerZone.title')}
@@ -1036,14 +1014,12 @@ export function ProfileTemplate({
             </Stack>
           </ProfileSection>
 
-          {/* Sign-out: the page's last line, the least prominent action (the app header has one too, D5) */}
           <Stack align="center">
             <Button variant={BUTTON_VARIANT.GHOST} icon={LogOut} onClick={leave}>
               {t('templates.profile.signOut')}
             </Button>
           </Stack>
 
-          {/* Deletion Dialogs */}
           <ConfirmDeleteDialog
             open={deletion.showConfirmDialog}
             isLoading={deletion.isDeleting}

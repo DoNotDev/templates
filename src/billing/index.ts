@@ -1,5 +1,3 @@
-// packages/templates/src/billing/index.ts
-
 /**
  * @fileoverview Billing Templates Barrel Exports
  * @description Barrel exports for billing-related template components

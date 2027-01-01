@@ -1,5 +1,3 @@
-// packages/templates/src/crud/asPartialEntityData.ts
-
 /**
  * Template-side helpers where TypeScript cannot prove overlap for computed keys
  * (`keyof InferEntityData`) against the row type. Runtime shape remains the

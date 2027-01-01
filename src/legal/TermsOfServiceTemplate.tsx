@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/legal/TermsOfServiceTemplate.tsx
 
 /**
  * @fileoverview Terms of Service Template Component
@@ -104,16 +103,9 @@ function Labeled({ label, children }: { label: string; children: ReactNode }) {
  */
 export const TermsOfServiceTemplate: ComponentType<TermsOfServiceConfig> = ({
   companyName,
-  websiteUrl,
   legalEmail,
   companyAddress,
   lastUpdated,
-  sections = {
-    children: true,
-    international: true,
-    california: true,
-    eu: true,
-  },
   contactInfo = {},
   jurisdiction = 'the United States',
   arbitrationOrg = 'American Arbitration Association',

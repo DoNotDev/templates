@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/LoginTemplate.tsx
 
 /**
  * @fileoverview Login Template Component
@@ -115,7 +114,6 @@ function LoginWithAuth({
   footer,
 }: ResolvedLoginProps & { redirectTo: string; footer?: ReactNode }) {
   const { t } = useTranslation('dndev');
-  // shouldHide is also true while initializing: test loading first.
   const { isLoading, isReady } = useAuthVisibility();
   const user = useAuth('user');
   const navigate = useNavigate();

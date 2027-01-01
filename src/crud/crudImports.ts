@@ -1,5 +1,3 @@
-// packages/templates/src/crud/crudImports.ts
-
 /**
  * @fileoverview Safe import hub for @donotdev/crud in templates
  * @description Single import of crud, by name: the bundler keeps only what is used (a
@@ -35,11 +33,12 @@ import {
   matchesFilter,
   getCrudService,
   useReport,
+  callerMay,
+  isFieldEditable,
 } from '@donotdev/crud';
 
 export { isCrudModuleAvailable } from './crudAvailable';
 
-// --- Hooks ---
 export {
   useCrud,
   useCrudDoc,
@@ -53,11 +52,10 @@ export {
   useReport,
 };
 
-// --- Service ---
 export { getCrudService };
 
-// --- Components ---
+export { callerMay, isFieldEditable };
+
 export { EntityFilters, FormFieldRenderer };
 
-// --- Utils ---
 export { translateFieldLabel, translateLabel, formatValue, matchesFilter };

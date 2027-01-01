@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/blog/BlogList.tsx
 
 /**
  * @fileoverview Blog List Component
@@ -88,10 +87,8 @@ export function BlogList({ posts, emptyState }: BlogListProps) {
     );
   }
 
-  // Collect unique tags from all posts (not just filtered)
   const allTags = [...new Set(posts.flatMap((p) => p.tags))].sort();
 
-  // Filter by active tag
   const filtered = activeTag
     ? posts.filter((p) => p.tags.includes(activeTag))
     : posts;
@@ -100,7 +97,6 @@ export function BlogList({ posts, emptyState }: BlogListProps) {
 
   return (
     <Stack gap="large">
-      {/* Tag filter chips */}
       {allTags.length > 0 && (
         <Stack direction="row" gap="tight" wrap="wrap" justify="center">
           <Tag
@@ -125,7 +121,6 @@ export function BlogList({ posts, emptyState }: BlogListProps) {
         </Stack>
       )}
 
-      {/* Featured / latest post (full-width, with optional hero image) */}
       {featured && (
         <Link path={`/blog/${featured.slug}`}>
           <Card
@@ -164,7 +159,6 @@ export function BlogList({ posts, emptyState }: BlogListProps) {
         </Link>
       )}
 
-      {/* Rest of posts in responsive grid */}
       {rest.length > 0 && (
         <Grid cols={[1, 1, 2, 3]}>
           {rest.map((post) => (

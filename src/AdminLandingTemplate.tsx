@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/AdminLandingTemplate.tsx
 
 /**
 
@@ -27,6 +26,7 @@ import {
   useAppConfig,
   getPlatformEnvVar,
 } from '@donotdev/core';
+import type { AuthUser } from '@donotdev/core';
 import {
   PageContainer,
   useNavigate,
@@ -74,8 +74,7 @@ export interface AdminLandingTemplateProps {
   /** Redirect configuration */
 
   redirectConfig?: {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- why: exported signature; narrowing it is a breaking change for importers (deferred to a major, any-audit 2026-11-11)
-    condition: (user: any) => boolean;
+    condition: (user: AuthUser | null) => boolean;
 
     redirectTo: string;
   };

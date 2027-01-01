@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/DashboardTemplate.tsx
 
 /**
  * @fileoverview Dashboard Template Component
@@ -178,12 +177,10 @@ export function DashboardTemplate({
   return (
     <PageContainer>
       <Stack gap="large">
-        {/* Header */}
         <Text as="h1" level="h2">
           {t('templates.dashboard.title')}
         </Text>
 
-        {/* Stats Row */}
         <Grid cols={[1, 2, 2, 4]} gap="medium">
           {resolvedStats.map((stat) => (
             <Card key={stat.label} icon={stat.icon}>
@@ -217,7 +214,6 @@ export function DashboardTemplate({
           ))}
         </Grid>
 
-        {/* Recent Activity */}
         <Section title={t('templates.dashboard.activity.title')}>
           <Card>
             <List
@@ -241,7 +237,6 @@ export function DashboardTemplate({
           </Card>
         </Section>
 
-        {/* Quick Actions */}
         <Section title={t('templates.dashboard.actions.title')}>
           <Stack direction="row" gap="medium" wrap="wrap">
             {resolvedActions.map((action) => (
@@ -256,7 +251,6 @@ export function DashboardTemplate({
           </Stack>
         </Section>
 
-        {/* Consumer content */}
         {children}
       </Stack>
     </PageContainer>

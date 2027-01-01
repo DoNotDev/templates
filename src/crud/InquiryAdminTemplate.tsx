@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/crud/InquiryAdminTemplate.tsx
 
 /**
  * @fileoverview Showcase inquiry admin CRUD template.
@@ -89,8 +88,6 @@ export function InquiryAdminTemplate<
   title,
   contextField = 'carId' as keyof InferEntityData<IE>,
 }: InquiryAdminTemplateProps<CE, IE>): ReactElement | null {
-  // Safe guard: isCrudModuleAvailable is a module-level constant (immutable after load).
-
   if (!isCrudModuleAvailable) return null;
 
   const { t: tInquiry } = useTranslation(
@@ -100,17 +97,14 @@ export function InquiryAdminTemplate<
 
   const sectionTitle = title || tInquiry('name');
 
-  // Fetch all inquiries
   const {
     items: inquiries,
     loading,
     error: fetchError,
   } = useCrudList(inquiryEntity);
 
-  // Fetch all customers in parallel (we'll map them by ID)
   const { items: customers } = useCrudList(customerEntity);
 
-  // Create a map of customerId -> customer for quick lookup
   const customersMap = useMemo(() => {
     const map = new Map<string, InferEntityData<CE>>();
     customers?.forEach((customer) => {
@@ -131,12 +125,10 @@ export function InquiryAdminTemplate<
           status: 'responded' as InferEntityData<IE>['status'],
         })
       );
-      // Cache is automatically updated by CrudService, no manual refresh needed
     },
     [updateInquiry]
   );
 
-  // Filter to only show draft (new) inquiries, then sort by date (newest first)
   const sortedInquiries = useMemo(() => {
     if (!inquiries) return [];
     return [...inquiries]
@@ -164,7 +156,6 @@ export function InquiryAdminTemplate<
 
   const inquiryCols: [number, number, number, number] = [1, 1, 2, 2];
 
-  // Breakpoint-aware skeleton count: 3 rows at current breakpoint
   const bp = useBreakpoint('current');
   const bpIndex: Record<string, number> = {
     mobile: 0,
@@ -248,7 +239,6 @@ export function InquiryAdminTemplate<
 
             const cardContent = (
               <Stack>
-                {/* Header: Status + Date */}
                 <Stack
                   direction="row"
                   gap="tight"
@@ -272,7 +262,6 @@ export function InquiryAdminTemplate<
                   )}
                 </Stack>
 
-                {/* Customer Info */}
                 {customer ? (
                   <Stack gap="tight">
                     <Stack direction="row" gap="tight" align="center">
@@ -298,10 +287,8 @@ export function InquiryAdminTemplate<
                   </Text>
                 )}
 
-                {/* Message Preview */}
                 {messagePreview && <Text level="small">{messagePreview}</Text>}
 
-                {/* Actions */}
                 <Stack gap="tight">
                   {(customerEmail || customerPhone) && (
                     <Stack direction="row" gap="tight">
@@ -376,7 +363,6 @@ export function InquiryAdminTemplate<
                 path={`${customerBasePath}/${customer.id}`}
                 className="dndev-block dndev-h-full"
                 onClick={(e) => {
-                  // Don't navigate if clicking on action buttons
                   const target = e.target as HTMLElement;
                   if (
                     target.closest('button') ||

@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/crud/ProductCardListTemplate.tsx
 
 /**
  * @fileoverview Showcase product card list CRUD template.
@@ -140,22 +139,14 @@ export function ProductCardListTemplate({
   priceField,
   specsFields,
   badgeField,
-  locale,
   imageAspectRatio = '4/3',
   hideSection = false,
 }: ProductCardListTemplateProps) {
-  // Safe guard: isCrudModuleAvailable is a module-level constant (immutable after load).
-
   if (!isCrudModuleAvailable) return null;
 
   const base = basePath ?? `/${entity.collection}`;
-  // Entity + crud so formatValue and crud keys use t('crud:key')
-  const { t, i18n } = useTranslation([entity.namespace, 'crud']);
+  const { t } = useTranslation([entity.namespace, 'crud']);
 
-  // Resolve locale
-  const resolvedLocale = locale || i18n?.language?.replace('_', '-') || 'en-US';
-
-  // Breakpoint-aware skeleton count: 3 rows at current breakpoint
   const bp = useBreakpoint('current');
   const bpIndex: Record<string, number> = {
     mobile: 0,
@@ -169,7 +160,6 @@ export function ProductCardListTemplate({
     : (cols as number);
   const skeletonCount = currentCols * 3;
 
-  // Auto-detect price field (type: 'price')
   const resolvedPriceField = useMemo(() => {
     if (priceField) return priceField;
     return (
@@ -181,7 +171,6 @@ export function ProductCardListTemplate({
 
   const resolvedBadgeField = useMemo(() => {
     if (badgeField) return badgeField;
-    // Auto-detect status/badge field
     const statusNames = ['status', 'state', 'condition', 'availability'];
     return Object.keys(entity.fields).find(
       (name) =>
@@ -193,7 +182,6 @@ export function ProductCardListTemplate({
 
   const resolvedTitleFields = useMemo(() => {
     if (titleFields && titleFields.length > 0) return titleFields;
-    // Default to first text field
     const textField = Object.keys(entity.fields).find(
       (name) => entity.fields[name]?.type === 'text'
     );
@@ -202,7 +190,6 @@ export function ProductCardListTemplate({
 
   const resolvedSpecsFields = useMemo(() => {
     if (specsFields && specsFields.length > 0) return specsFields;
-    // Auto-detect number and select fields (excluding price and badge)
     return Object.keys(entity.fields)
       .filter((name) => {
         if (name === resolvedPriceField || name === resolvedBadgeField)
@@ -213,7 +200,6 @@ export function ProductCardListTemplate({
       .slice(0, 3);
   }, [specsFields, entity.fields, resolvedPriceField, resolvedBadgeField]);
 
-  // Data fetching
   const {
     data: listData,
     loading,
@@ -221,17 +207,14 @@ export function ProductCardListTemplate({
   } = useCrudCardList(entity, { staleTime, barSort: false });
   const rawData = listData?.items || [];
 
-  // Favorites - always enabled, no props needed
   const { isFavorite, toggleFavorite, favoritesFilter } = useEntityFavorites({
     collection: entity.collection,
   });
 
-  // Favorites toggle + filters from CrudStore (persists across navigation)
   const { showFavoritesOnly, setShowFavoritesOnly, filters } = useCrudFilters({
     collection: entity.collection,
   });
 
-  // Apply filters
   const applyFilters = useCallback(
     (item: Record<string, unknown>): boolean => {
       if (Object.keys(filters).length === 0) return true;
@@ -245,11 +228,9 @@ export function ProductCardListTemplate({
     [filters, entity.fields]
   );
 
-  // Filtered data (including favorites)
   const data = useMemo(() => {
     let result = rawData;
     result = result.filter(applyFilters);
-    // Apply favorites filter if enabled
     if (showFavoritesOnly) {
       result = result.filter(favoritesFilter);
     }
@@ -259,7 +240,6 @@ export function ProductCardListTemplate({
     return result;
   }, [rawData, applyFilters, showFavoritesOnly, favoritesFilter, filter]);
 
-  // Find image field
   const imageField = useMemo(() => {
     const cardFields: string[] = getListCardFieldNames(entity);
     const imageFieldInList = cardFields.find((fieldName: string) => {
@@ -268,7 +248,6 @@ export function ProductCardListTemplate({
     });
     if (imageFieldInList) return imageFieldInList;
 
-    // Fallback: search all entity fields (sorted for deterministic selection)
     return Object.keys(entity.fields)
       .sort()
       .find((fieldName) => {
@@ -283,7 +262,6 @@ export function ProductCardListTemplate({
 
   return (
     <>
-      {/* Page Header */}
       {(pageTitle || pageDescription) && (
         <header style={{ marginBottom: 'var(--gap-lg)' }}>
           {pageTitle && (
@@ -312,7 +290,6 @@ export function ProductCardListTemplate({
         </header>
       )}
 
-      {/* Filters Section */}
       {!hideFilters && (
         <Section
           title={t('crud:filters.title', {
@@ -322,7 +299,6 @@ export function ProductCardListTemplate({
           defaultOpen={true}
         >
           <Stack direction="column">
-            {/* Favorites Toggle - always shown */}
             <Button
               variant={showFavoritesOnly ? 'primary' : 'outline'}
               icon={<Heart size={18} />}
@@ -337,13 +313,12 @@ export function ProductCardListTemplate({
               entity={entity}
               data={rawData}
               fieldsToFilter={getListCardFieldNames(entity)}
-              hideSort // this template renders the raw rows, no sort applies
+              hideSort
             />
           </Stack>
         </Section>
       )}
 
-      {/* Results: grid only when hideSection, otherwise wrapped in Section */}
       {(() => {
         const resultsContent = loading ? (
           <Grid cols={cols}>
@@ -393,30 +368,25 @@ export function ProductCardListTemplate({
         ) : (
           <Grid cols={cols}>
             {data.map((item: Record<string, unknown>) => {
-              // The first picture: a URL (Firebase list rows) or the full + thumbnail pair
               const image = (
                 imageField ? [item[imageField]].flat()[0] : null
               ) as CardCoverImage | null;
 
-              // Build title from configured fields
               const titleParts = resolvedTitleFields
                 .map((field) => item[field])
                 .filter(Boolean);
               const itemTitle = titleParts.join(' ') || String(item.id ?? '');
 
-              // Get subtitle
               const subtitle = subtitleField
                 ? (item[subtitleField] as string | null | undefined)
                 : null;
 
-              // Get price (price field type: { amount, currency?, vatIncluded?, discountPercent? })
               const priceValue = resolvedPriceField
                 ? item[resolvedPriceField]
                 : null;
               const priceFieldConfig = resolvedPriceField
                 ? entity.fields[resolvedPriceField]
                 : null;
-              // Get badge/status
               const badgeValue = resolvedBadgeField
                 ? (item[resolvedBadgeField] as string | null | undefined)
                 : null;
@@ -425,7 +395,6 @@ export function ProductCardListTemplate({
 
               const cardBody = (
                 <Stack direction="column" gap="tight">
-                  {/* Title & Subtitle */}
                   <div>
                     <Text level="h4" style={{ margin: 0 }}>
                       {itemTitle}
@@ -441,7 +410,6 @@ export function ProductCardListTemplate({
                     )}
                   </div>
 
-                  {/* Price */}
                   {priceValue != null && priceFieldConfig && (
                     <div
                       style={{
@@ -464,7 +432,6 @@ export function ProductCardListTemplate({
                     </div>
                   )}
 
-                  {/* Spec pills */}
                   {resolvedSpecsFields.length > 0 && (
                     <div
                       style={{
@@ -483,7 +450,6 @@ export function ProductCardListTemplate({
                           t
                         );
 
-                        // Format value using single source of truth
                         const displayValue = fieldConfig
                           ? formatValue(value, fieldConfig, t, {
                               compact: true,

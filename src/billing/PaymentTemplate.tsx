@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/billing/PaymentTemplate.tsx
 
 /**
  * @fileoverview Showcase payment page template.
@@ -64,7 +63,6 @@ export function PaymentTemplate({
   const { shouldHide, isLoading } = useBillingVisibility();
   const { t } = useTranslation([namespace, 'billing']);
 
-  // Smart translation for title/subtitle (supports both keys and plain strings)
   const displayTitle = title
     ? maybeTranslate(t, title)
     : t('billing:templates.purchase.title');
@@ -105,7 +103,6 @@ export function PaymentTemplate({
   return (
     <PageContainer variant="standard">
       <Stack gap="large" align="center">
-        {/* Header */}
         <Stack align="center">
           <Text as="h1" level="h1">
             {displayTitle}
@@ -115,7 +112,6 @@ export function PaymentTemplate({
           </Text>
         </Stack>
 
-        {/* Products */}
         <Section>
           <Grid cols={gridCols} gap="large">
             {Object.entries(billing).map(([key, config]) => (
@@ -144,7 +140,6 @@ export function PaymentTemplate({
           </Grid>
         </Section>
 
-        {/* Security Notice */}
         <SecurityNotice />
       </Stack>
     </PageContainer>

@@ -1,19 +1,20 @@
 // @vitest-environment happy-dom
 /**
- * @fileoverview The console's Test section (decision 2026-12-13-ai-admin-console D7, D19)
+ * @fileoverview The Edit page's test chat (decision 2026-12-13-ai-admin-console D7, D19)
  * @description The test transport adds the admin's test mode to every `list`, `route` and call
  * and records each turn's `_meta.debug` (an opening once, a failure with its code); a browser
  * button pressed in a test is recorded, never run. The pane offers « View as » (yourself and the
  * app's personas from `botCapabilities`), the settings tested (draft, published) and « New
- * conversation », each starting a store of its own configured with that test mode; the debug
+ * conversation », all in the URL, each starting a store of its own configured with that test mode; the debug
  * panel shows a turn's router pick and candidates, text keys (a count, the list collapsed), rules,
- * and a blocked write. The section renders only for a tester (`botCapabilities`' `canTest`).
+ * and a blocked write.
  */
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { createElement } from 'react';
+import { createElement, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import type {
   AITestDebug,
   AITestMode,
@@ -42,8 +43,9 @@ const hoisted = vi.hoisted(() => {
     selectOptions: [] as { value: string; label: string }[][],
     selectChange: null as null | ((value: string) => void),
     toggleChange: null as null | ((value: string) => void),
-    /** `botCapabilities`' `canTest`. */
-    canTest: true,
+    /** The page's query string, and the hooks reading it. */
+    search: '',
+    listeners: new Set<() => void>(),
   };
 });
 
@@ -58,42 +60,108 @@ vi.mock('@donotdev/core', () => ({
 }));
 
 vi.mock('@donotdev/components', () => {
-  const box = (p: { title?: ReactNode; label?: ReactNode; trigger?: ReactNode; children?: ReactNode }) =>
-    createElement('div', null, p.title ?? null, p.label ?? null, p.trigger ?? null, p.children ?? null);
+  const box = (p: {
+    title?: ReactNode;
+    label?: ReactNode;
+    trigger?: ReactNode;
+    children?: ReactNode;
+  }) =>
+    createElement(
+      'div',
+      null,
+      p.title ?? null,
+      p.label ?? null,
+      p.trigger ?? null,
+      p.children ?? null
+    );
   const Button = (p: { children?: ReactNode; onClick?: () => void }) =>
     createElement('button', { onClick: p.onClick }, p.children ?? null);
-  const Select = (p: { label?: ReactNode; options: { value: string; label: string }[]; onValueChange: (v: string) => void }) => {
+  const Select = (p: {
+    label?: ReactNode;
+    options: { value: string; label: string }[];
+    onValueChange: (v: string) => void;
+  }) => {
     hoisted.selectOptions.push(p.options);
     hoisted.selectChange = p.onValueChange;
     return box(p);
   };
-  const ToggleGroup = (p: { items: { value: string; label: string }[]; value: string; onValueChange: (v: string) => void }) => {
+  const ToggleGroup = (p: {
+    items: { value: string; label: string }[];
+    value: string;
+    onValueChange: (v: string) => void;
+  }) => {
     hoisted.toggleChange = p.onValueChange;
-    return createElement('div', null, ...p.items.map((item) =>
-      createElement('span', { key: item.value }, `${item.label}${item.value === p.value ? ':on' : ''}`)));
+    return createElement(
+      'div',
+      null,
+      ...p.items.map((item) =>
+        createElement(
+          'span',
+          { key: item.value },
+          `${item.label}${item.value === p.value ? ':on' : ''}`
+        )
+      )
+    );
   };
-  const DescriptionList = (p: { items: { label: string; value: ReactNode }[] }) =>
-    createElement('dl', null, ...p.items.map((item) =>
-      createElement('div', { key: item.label }, `${item.label}=`, item.value)));
-  const JsonViewer = (p: { data: unknown }) => createElement('pre', null, JSON.stringify(p.data));
-  const names = ['Alert', 'Badge', 'Card', 'Collapsible', 'Grid', 'Skeleton', 'Spinner', 'Stack', 'Text'];
+  const DescriptionList = (p: {
+    items: { label: string; value: ReactNode }[];
+  }) =>
+    createElement(
+      'dl',
+      null,
+      ...p.items.map((item) =>
+        createElement('div', { key: item.label }, `${item.label}=`, item.value)
+      )
+    );
+  const JsonViewer = (p: { data: unknown }) =>
+    createElement('pre', null, JSON.stringify(p.data));
+  const names = [
+    'Alert',
+    'Badge',
+    'Card',
+    'Collapsible',
+    'Grid',
+    'Skeleton',
+    'Spinner',
+    'Stack',
+    'Text',
+  ];
   return {
     ...Object.fromEntries(names.map((name) => [name, box])),
-    Button, DescriptionList, JsonViewer, Select, ToggleGroup,
+    Button,
+    DescriptionList,
+    JsonViewer,
+    Select,
+    ToggleGroup,
   };
 });
 
-vi.mock('../chatbot/BotConsole', () => {
-  return {
-    useBotConsole: () => ({ functionName: 'ai-admin' }),
-    // `botCapabilities` (an `ai-admin` read) lists two personas; `canTest` as set
-    useTestPersonas: () => (hoisted.canTest ? PERSONAS : null),
-    ConsoleHeading: (p: { title: ReactNode }) => createElement('h2', null, p.title),
-  };
-});
+vi.mock('@donotdev/ui', () => ({
+  useQueryParams: () => {
+    const search = useSyncExternalStore(
+      (listener) => {
+        hoisted.listeners.add(listener);
+        return () => hoisted.listeners.delete(listener);
+      },
+      () => hoisted.search
+    );
+    return {
+      query: new URLSearchParams(search),
+      setQueries: (changes: Record<string, string | null>) => {
+        const next = new URLSearchParams(hoisted.search);
+        for (const [key, value] of Object.entries(changes)) {
+          if (value === null) next.delete(key);
+          else next.set(key, value);
+        }
+        hoisted.search = next.toString();
+        for (const listener of hoisted.listeners) listener();
+      },
+    };
+  },
+}));
 
-vi.mock('../chatbot/ConsoleScope', () => ({
-  ConsoleScope: (p: { children?: ReactNode }) => p.children,
+vi.mock('../chatbot/BotConsole', () => ({
+  useBotConsole: () => ({ functionName: 'ai-admin' }),
 }));
 
 vi.mock('../chatbot/aiTestImports', () => ({
@@ -134,14 +202,21 @@ const DEBUG: AITestDebug = {
     { name: 'refund', when: null, disabled: true, allowed: false },
   ],
   texts: ['welcome.pro', 'router.offtopic'],
-  route: { candidates: ['search', 'proOrder'], pick: { target: 'search', confidence: 0.82 } },
+  route: {
+    candidates: ['search', 'proOrder'],
+    pick: { target: 'search', confidence: 0.82 },
+  },
 };
 
 /** What the wrapped server answers, and what it received. */
 const sent = {
   lists: [] as ListRequest[],
   routes: [] as RouteRequest[],
-  calls: [] as { name: string; body: CapabilityCall; key: string | undefined }[],
+  calls: [] as {
+    name: string;
+    body: CapabilityCall;
+    key: string | undefined;
+  }[],
 };
 const SERVER = {
   list: async (request: ListRequest): Promise<ListResult> => {
@@ -151,28 +226,52 @@ const SERVER = {
       capabilities: [],
       welcome: { text: 'Hi', actions: [] },
       typing: true,
-      settings: { invalidAnswerLimit: 3, textMax: 300, historyItemsMax: 3, historyTextMax: 100, formats: {} },
+      settings: {
+        invalidAnswerLimit: 3,
+        textMax: 300,
+        historyItemsMax: 3,
+        historyTextMax: 100,
+        formats: {},
+      },
       _meta: { debug: { ...DEBUG, welcome: 'pro' } },
     };
   },
   route: async (request: RouteRequest): Promise<RouteResult> => {
     sent.routes.push(request);
-    return { outcome: 'capability', name: 'search', confidence: 0.82, _meta: { seq: 1, debug: DEBUG } };
+    return {
+      outcome: 'capability',
+      name: 'search',
+      confidence: 0.82,
+      _meta: { seq: 1, debug: DEBUG },
+    };
   },
-  call: async (name: string, body: CapabilityCall, key?: string): Promise<CapabilityResult> => {
+  call: async (
+    name: string,
+    body: CapabilityCall,
+    key?: string
+  ): Promise<CapabilityResult> => {
     sent.calls.push({ name, body, key });
-    if (name === 'refused') throw new hoisted.FakeDoNotDevError('refused', { serverCode: 'permission-denied' });
+    if (name === 'refused')
+      throw new hoisted.FakeDoNotDevError('refused', {
+        serverCode: 'permission-denied',
+      });
     return {
       resultType: 'complete',
       structuredContent: { text: 'capability.testMode.blocked' },
-      _meta: { seq: 2, debug: { ...DEBUG, call: { name, input: body.arguments, output: null, blocked: true } } },
+      _meta: {
+        seq: 2,
+        debug: {
+          ...DEBUG,
+          call: { name, input: body.arguments, output: null, blocked: true },
+        },
+      },
     };
   },
 };
 
+import ChatbotTestPane, { TestDebug } from '../chatbot/ChatbotTestPane';
 import { gateState, testBrowser, testTransport } from '../chatbot/testModel';
 import type { TestTurn } from '../chatbot/testModel';
-import ChatbotTestPane, { TestDebug } from '../chatbot/ChatbotTestPane';
 
 const TEST: AITestMode = { persona: 'pro', draft: true };
 
@@ -183,7 +282,7 @@ beforeEach(() => {
   hoisted.stores = [];
   hoisted.functions = [];
   hoisted.selectOptions = [];
-  hoisted.canTest = true;
+  hoisted.search = '';
 });
 
 describe('testTransport', () => {
@@ -192,16 +291,32 @@ describe('testTransport', () => {
     const transport = testTransport(SERVER, TEST, (turn) => turns.push(turn));
 
     await transport.list({ contextId: null, language: 'en' });
-    // the store's re-read after a call: sent in test mode, not a turn of its own
     await transport.list({ contextId: 'ctx', language: 'en' });
     await transport.list({ contextId: 'ctx', language: 'en', restart: true });
-    await transport.route({ contextId: 'ctx', language: 'en', text: 'my orders' });
-    await transport.call('cancelOrder', { contextId: 'ctx', language: 'en', arguments: { id: 7 } }, 'key-1');
+    await transport.route({
+      contextId: 'ctx',
+      language: 'en',
+      text: 'my orders',
+    });
+    await transport.call(
+      'cancelOrder',
+      { contextId: 'ctx', language: 'en', arguments: { id: 7 } },
+      'key-1'
+    );
 
     expect(sent.lists.map((r) => r.test)).toEqual([TEST, TEST, TEST]);
     expect(sent.routes.map((r) => r.test)).toEqual([TEST]);
     expect(sent.calls).toEqual([
-      { name: 'cancelOrder', body: { contextId: 'ctx', language: 'en', arguments: { id: 7 }, test: TEST }, key: 'key-1' },
+      {
+        name: 'cancelOrder',
+        body: {
+          contextId: 'ctx',
+          language: 'en',
+          arguments: { id: 7 },
+          test: TEST,
+        },
+        key: 'key-1',
+      },
     ]);
     expect(turns.map((turn) => [turn.kind, turn.label])).toEqual([
       ['open', ''],
@@ -210,27 +325,52 @@ describe('testTransport', () => {
       ['call', 'cancelOrder'],
     ]);
     expect(turns[0]?.debug?.welcome).toBe('pro');
-    expect(turns[2]?.debug?.route?.pick).toEqual({ target: 'search', confidence: 0.82 });
-    expect(turns[3]?.debug?.call).toEqual({ name: 'cancelOrder', input: { id: 7 }, output: null, blocked: true });
+    expect(turns[2]?.debug?.route?.pick).toEqual({
+      target: 'search',
+      confidence: 0.82,
+    });
+    expect(turns[3]?.debug?.call).toEqual({
+      name: 'cancelOrder',
+      input: { id: 7 },
+      output: null,
+      blocked: true,
+    });
   });
 
   it('records a refused request with its code, then lets the store see the failure', async () => {
     const turns: Omit<TestTurn, 'seq'>[] = [];
     const transport = testTransport(SERVER, TEST, (turn) => turns.push(turn));
     await expect(
-      transport.call('refused', { contextId: 'ctx', language: 'en', arguments: {} })
+      transport.call('refused', {
+        contextId: 'ctx',
+        language: 'en',
+        arguments: {},
+      })
     ).rejects.toBeInstanceOf(hoisted.FakeDoNotDevError);
-    expect(turns).toEqual([{ kind: 'call', label: 'refused', debug: null, error: 'permission-denied' }]);
+    expect(turns).toEqual([
+      {
+        kind: 'call',
+        label: 'refused',
+        debug: null,
+        error: 'permission-denied',
+      },
+    ]);
   });
 
   it('records a browser button with its arguments, never running the app handler', () => {
     const turns: Omit<TestTurn, 'seq'>[] = [];
     testBrowser((turn) => turns.push(turn))('openCart')({ tab: 'pro' });
-    expect(turns).toEqual([{ kind: 'browser', label: 'openCart', debug: null, args: { tab: 'pro' } }]);
+    expect(turns).toEqual([
+      { kind: 'browser', label: 'openCart', debug: null, args: { tab: 'pro' } },
+    ]);
   });
 
   it('reads a rule as allowed, off in the settings, or denied', () => {
-    expect(DEBUG.capabilities.map(gateState)).toEqual(['allowed', 'denied', 'off']);
+    expect(DEBUG.capabilities.map(gateState)).toEqual([
+      'allowed',
+      'denied',
+      'off',
+    ]);
   });
 });
 
@@ -244,19 +384,19 @@ describe('ChatbotTestPane', () => {
       { value: 'persona:guest', label: 'Guest' },
       { value: 'persona:pro', label: 'Professional' },
     ]);
-    expect(screen.getByText('chatbotAdmin.console.draft.pending:on')).toBeTruthy();
+    expect(
+      screen.getByText('chatbotAdmin.console.draft.pending:on')
+    ).toBeTruthy();
     expect(screen.getByText('chatbotAdmin.console.draft.live')).toBeTruthy();
     expect(screen.getByText('inline-panel')).toBeTruthy();
     expect(hoisted.stores).toHaveLength(1);
     expect(hoisted.stores[0]?.opened).toBe(1);
     expect(hoisted.functions).toEqual(['ai-admin']);
 
-    // the store's transport sends the test mode: yourself, on the draft
     const deps = hoisted.stores[0]?.deps as { transport: typeof SERVER };
     await deps.transport.list({ contextId: null, language: 'en' });
     expect(sent.lists.at(-1)?.test).toEqual({ draft: true });
 
-    // a persona starts a new conversation on a new store, as that persona
     await act(async () => {
       hoisted.selectChange?.('persona:pro');
     });
@@ -265,7 +405,8 @@ describe('ChatbotTestPane', () => {
     await asPro.transport.list({ contextId: null, language: 'en' });
     expect(sent.lists.at(-1)?.test).toEqual({ draft: true, persona: 'pro' });
 
-    // the published settings: another new store
+    expect(new URLSearchParams(hoisted.search).get('persona')).toBe('pro');
+
     await act(async () => {
       hoisted.toggleChange?.('published');
     });
@@ -274,51 +415,38 @@ describe('ChatbotTestPane', () => {
     await published.transport.list({ contextId: null, language: 'en' });
     expect(sent.lists.at(-1)?.test).toEqual({ draft: false, persona: 'pro' });
 
-    // « New conversation »
     await act(async () => {
       fireEvent.click(screen.getByText('chatbotAdmin.console.test.restart'));
     });
     expect(hoisted.stores).toHaveLength(4);
   });
 
+  it('opens as the persona and on the settings the URL names', async () => {
+    hoisted.search = 'persona=pro&settings=published';
+    await act(async () => {
+      render(createElement(ChatbotTestPane, { personas: PERSONAS }));
+    });
+    const deps = hoisted.stores[0]?.deps as { transport: typeof SERVER };
+    await deps.transport.list({ contextId: null, language: 'en' });
+    expect(sent.lists.at(-1)?.test).toEqual({ draft: false, persona: 'pro' });
+  });
+
   it('the test store never runs a browser handler: the press is a debug row', async () => {
     await act(async () => {
       render(createElement(ChatbotTestPane, { personas: PERSONAS }));
     });
-    const deps = hoisted.stores[0]?.deps as { browser: (name: string) => ((args: unknown) => void) | undefined };
+    const deps = hoisted.stores[0]?.deps as {
+      browser: (name: string) => ((args: unknown) => void) | undefined;
+    };
     const handler = deps.browser('openCart');
     expect(handler).toBeTypeOf('function');
     await act(async () => {
       handler?.({});
     });
-    expect(screen.getByText('chatbotAdmin.console.test.kind.browser')).toBeTruthy();
+    expect(
+      screen.getByText('chatbotAdmin.console.test.kind.browser')
+    ).toBeTruthy();
     expect(screen.getByText('chatbotAdmin.console.test.browser')).toBeTruthy();
-  });
-});
-
-describe('ChatbotTestSection', () => {
-  it('renders only for a tester: nothing when `canTest` is false, the pane with the personas when true', async () => {
-    const { ChatbotTestSection } = await import('../chatbot/ChatbotTestSection');
-    hoisted.canTest = false;
-    let view = render(createElement(ChatbotTestSection));
-    // the read settled: still nothing, no store built
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-    expect(view.container.textContent).toBe('');
-    expect(hoisted.stores).toHaveLength(0);
-    view.unmount();
-
-    hoisted.canTest = true;
-    view = render(createElement(ChatbotTestSection));
-    expect(await screen.findByText('inline-panel')).toBeTruthy();
-    expect(screen.getByText('chatbotAdmin.console.sections.test')).toBeTruthy();
-    expect(hoisted.selectOptions.at(-1)?.map((option) => option.label)).toEqual([
-      'chatbotAdmin.console.test.self',
-      'Guest',
-      'Professional',
-    ]);
-    view.unmount();
   });
 });
 
@@ -330,20 +458,37 @@ describe('TestDebug', () => {
         seq: 2,
         kind: 'call',
         label: 'cancelOrder',
-        debug: { ...DEBUG, call: { name: 'cancelOrder', input: { id: 7 }, output: null, blocked: true } },
+        debug: {
+          ...DEBUG,
+          call: {
+            name: 'cancelOrder',
+            input: { id: 7 },
+            output: null,
+            blocked: true,
+          },
+        },
       },
-      { seq: 3, kind: 'call', label: 'refused', debug: null, error: 'permission-denied' },
+      {
+        seq: 3,
+        kind: 'call',
+        label: 'refused',
+        debug: null,
+        error: 'permission-denied',
+      },
     ];
     const view = render(createElement(TestDebug, { turns }));
     const text = view.container.textContent ?? '';
     expect(text.indexOf('refused')).toBeLessThan(text.indexOf('cancelOrder'));
     expect(text.indexOf('cancelOrder')).toBeLessThan(text.indexOf('my orders'));
-    expect(text).toContain('chatbotAdmin.console.test.confidence:{"target":"search","percent":82}');
+    expect(text).toContain(
+      'chatbotAdmin.console.test.confidence:{"target":"search","percent":82}'
+    );
     expect(text).toContain('search, proOrder');
-    // the text keys: their count on the row, the list in a collapsible
     expect(text).toContain('chatbotAdmin.console.test.textsShow:{"count":2}');
     expect(text).toContain('welcome.pro, router.offtopic');
-    expect(text).toContain('chatbotAdmin.console.test.gates:{"count":1,"total":3}');
+    expect(text).toContain(
+      'chatbotAdmin.console.test.gates:{"count":1,"total":3}'
+    );
     expect(text).toContain('chatbotAdmin.console.test.gate.denied');
     expect(text).toContain('can:pro');
     expect(text).toContain('chatbotAdmin.console.test.blocked');

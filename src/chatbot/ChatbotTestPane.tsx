@@ -1,23 +1,21 @@
 'use client';
-// packages/templates/src/chatbot/ChatbotTestPane.tsx
 
 /**
- * @fileoverview The Test section's pane (its own chunk): controls, the real widget, the debug
- * @description Loaded when the Test section opens (`ChatbotTestSection`). Controls: « View as »
- * (yourself, or a persona of the app: `botCapabilities`' `personas` labels), the settings tested
- * (draft or published), « New conversation ». Under them the conversation: the widget's own panel
- * inline (`InlineChatPanel` of `@donotdev/ai`, the app's look and card renderers) on a store of
- * its own (`createChatbotStore`: in memory, never the page's bot, read through
- * `ChatbotRuntimeProvider`), beside a debug panel listing each turn, newest first: the router's
+ * @fileoverview The Edit page's test chat (its own chunk): controls, the real widget, the debug
+ * @description Beside the tabs, for a tester who sets the bot up (`botCapabilities`' `canTest`; a
+ * refusal (403) still shows on the turn). Controls: « View as » (yourself, or a persona of the
+ * app: `botCapabilities`' `personas` labels), the settings tested (draft or published), « New
+ * conversation », all in the URL (`EDIT_QUERY`). Under them the conversation: the widget's own
+ * panel inline (`InlineChatPanel` of `@donotdev/ai`, the app's look and card renderers) on a store
+ * of its own (`createChatbotStore`: in memory, never the page's bot, read through
+ * `ChatbotRuntimeProvider`), then a debug panel listing each turn, newest first: the router's
  * candidates and pick, the welcome variant served, each capability's rule and whether it let the
  * persona through, the text keys rendered (their count, the list on demand), an action's input
  * and output, a blocked write highlighted with the call it would have made, a browser button with
- * the arguments its handler would have received (never run). Side by side from laptop width, stacked below. A persona, a
- * settings change or « New conversation » starts a new store: a new conversation, an empty debug.
- * The section renders it only for a tester (`botCapabilities`' `canTest`); a refusal (403) still
- * shows on the turn.
+ * the arguments its handler would have received (never run). A persona, a settings change or
+ * « New conversation » starts a new store: a new conversation, an empty debug.
  *
- * @version 0.1.0
+ * @version 0.5.3
  * @since 0.5.0
  * @author AMBROISE PARK Consulting
  */
@@ -31,16 +29,15 @@ import {
   Card,
   Collapsible,
   DescriptionList,
-  Grid,
   JsonViewer,
   Select,
   Stack,
   Text,
   ToggleGroup,
 } from '@donotdev/components';
-import type { ResponsiveTemplate } from '@donotdev/components';
 import { ERROR_CODES, useTranslation } from '@donotdev/core';
 import type { AITestMode, PersonaLabel } from '@donotdev/core';
+import { useQueryParams } from '@donotdev/ui';
 
 import {
   ChatbotRuntimeProvider,
@@ -50,16 +47,9 @@ import {
   InlineChatPanel,
 } from './aiTestImports';
 import { useBotConsole } from './BotConsole';
+import { EDIT_QUERY } from './consoleModel';
 import { gateState, testBrowser, testTransport } from './testModel';
 import type { TestRecord, TestTurn } from './testModel';
-
-/** The panel and its debug side by side from laptop width (the panel at its docked width), stacked below. */
-const TEST_COLS: ResponsiveTemplate = [
-  'minmax(0, 1fr)',
-  'minmax(0, 1fr)',
-  'minmax(0, var(--panel-width-lg)) minmax(0, 1fr)',
-  'minmax(0, var(--panel-width-lg)) minmax(0, 1fr)',
-];
 
 /** « View as » yourself: the tester's own facts (no persona sent). */
 const SELF = 'self';
@@ -79,33 +69,49 @@ const LAYER_LABEL = {
 /**
  * The test pane: controls, then the conversation and its debug.
  *
- * @param props - The personas to test as (`botCapabilities`' `personas`, read by the section)
+ * @param props - The personas to test as (`botCapabilities`' `personas`)
  * @returns The pane
  */
-export default function ChatbotTestPane({ personas }: { personas: readonly PersonaLabel[] }) {
+export default function ChatbotTestPane({
+  personas,
+}: {
+  personas: readonly PersonaLabel[];
+}) {
   const { t } = useTranslation('ai');
   const { functionName } = useBotConsole();
-  const [persona, setPersona] = useState<string | null>(null);
-  const [draft, setDraft] = useState(true);
-  /** Counts conversations: a new one is a new store. */
-  const [conversation, setConversation] = useState(0);
+  const { query, setQueries } = useQueryParams();
+  const persona =
+    personas.find((p) => p.id === query.get(EDIT_QUERY.persona)) ?? null;
+  const layer =
+    LAYERS.find((candidate) => candidate === query.get(EDIT_QUERY.settings)) ??
+    'draft';
+  const conversation = Number(query.get(EDIT_QUERY.chat) ?? 0);
 
-  const restart = () => setConversation((n) => n + 1);
-  const test: AITestMode = { draft, ...(persona !== null ? { persona } : {}) };
+  /** A control changed: a new conversation. */
+  const restart = (changes: Record<string, string | null> = {}) =>
+    setQueries(
+      { ...changes, [EDIT_QUERY.chat]: String(conversation + 1) },
+      { replace: true, preserveScroll: true }
+    );
 
   return (
     <Stack gap="large">
       <Stack direction="row" gap="medium" align="end" wrap="wrap">
         <Select
           label={t('chatbotAdmin.console.test.persona')}
-          value={persona === null ? SELF : personaValue(persona)}
-          onValueChange={(value) => {
-            setPersona(personas.find((p) => personaValue(p.id) === value)?.id ?? null);
-            restart();
-          }}
+          value={persona === null ? SELF : personaValue(persona.id)}
+          onValueChange={(value) =>
+            restart({
+              [EDIT_QUERY.persona]:
+                personas.find((p) => personaValue(p.id) === value)?.id ?? null,
+            })
+          }
           options={[
             { value: SELF, label: t('chatbotAdmin.console.test.self') },
-            ...personas.map((p) => ({ value: personaValue(p.id), label: p.label })),
+            ...personas.map((p) => ({
+              value: personaValue(p.id),
+              label: p.label,
+            })),
           ]}
         />
         <ToggleGroup
@@ -113,25 +119,32 @@ export default function ChatbotTestPane({ personas }: { personas: readonly Perso
           size="sm"
           variant="outline"
           aria-label={t('chatbotAdmin.console.test.settings')}
-          value={draft ? 'draft' : 'published'}
+          value={layer}
           onValueChange={(value: string) => {
-            // pressing the active layer again keeps it (no empty choice)
-            const layer = LAYERS.find((candidate) => candidate === value);
-            if (!layer || (layer === 'draft') === draft) return;
-            setDraft(layer === 'draft');
-            restart();
+            const picked = LAYERS.find((candidate) => candidate === value);
+            if (picked && picked !== layer)
+              restart({ [EDIT_QUERY.settings]: picked });
           }}
-          items={LAYERS.map((layer) => ({ value: layer, label: t(LAYER_LABEL[layer]) }))}
+          items={LAYERS.map((item) => ({
+            value: item,
+            label: t(LAYER_LABEL[item]),
+          }))}
         />
-        <Button variant="outline" intent="reload" onClick={restart}>
+        <Button variant="outline" intent="reload" onClick={() => restart()}>
           {t('chatbotAdmin.console.test.restart')}
         </Button>
       </Stack>
       <Text variant="muted" level="small">
         {t('chatbotAdmin.console.test.hint')}
       </Text>
-      {/* keyed: each conversation runs on a store of its own, its debug starts empty */}
-      <TestConversation key={conversation} test={test} functionName={functionName} />
+      <TestConversation
+        key={conversation}
+        test={{
+          draft: layer === 'draft',
+          ...(persona ? { persona: persona.id } : {}),
+        }}
+        functionName={functionName}
+      />
     </Stack>
   );
 }
@@ -141,20 +154,30 @@ export default function ChatbotTestPane({ personas }: { personas: readonly Perso
  * it, and the debug of its turns.
  *
  * @param props - The test mode of this conversation, the `ai` function
- * @returns The panel beside its debug
+ * @returns The panel, then its debug
  */
-function TestConversation({ test, functionName }: { test: AITestMode; functionName: string | undefined }) {
+function TestConversation({
+  test,
+  functionName,
+}: {
+  test: AITestMode;
+  functionName: string | undefined;
+}) {
   const { language } = useTranslation('ai');
   const [turns, setTurns] = useState<readonly TestTurn[]>([]);
-  // what the store's services read when called: the latest render's
   const latestLanguage = useRef(language);
   latestLanguage.current = language;
 
   const [runtime] = useState(() => {
-    const record: TestRecord = (turn) => setTurns((shown) => [...shown, { ...turn, seq: shown.length + 1 }]);
+    const record: TestRecord = (turn) =>
+      setTurns((shown) => [...shown, { ...turn, seq: shown.length + 1 }]);
     const store = createChatbotStore();
     store.getState().configure({
-      transport: testTransport(createCallableTransport(functionName), test, record),
+      transport: testTransport(
+        createCallableTransport(functionName),
+        test,
+        record
+      ),
       language: () => latestLanguage.current,
       context: () => ({ page: window.location.pathname }),
       browser: testBrowser(record),
@@ -162,18 +185,17 @@ function TestConversation({ test, functionName }: { test: AITestMode; functionNa
     return chatbotRuntimeOf(store);
   });
 
-  // the panel is open from the start: read what the persona may use, and the welcome
   useEffect(() => {
     void runtime.store.getState().open();
   }, [runtime]);
 
   return (
-    <Grid cols={TEST_COLS} gap="large" align="start">
+    <Stack gap="large">
       <ChatbotRuntimeProvider value={runtime}>
         <InlineChatPanel />
       </ChatbotRuntimeProvider>
       <TestDebug turns={turns} />
-    </Grid>
+    </Stack>
   );
 }
 
@@ -193,7 +215,9 @@ export function TestDebug({ turns }: { turns: readonly TestTurn[] }) {
       {turns.length === 0 ? (
         <Text variant="muted">{t('chatbotAdmin.console.test.empty')}</Text>
       ) : (
-        [...turns].reverse().map((turn) => <TurnDebug key={turn.seq} turn={turn} />)
+        [...turns]
+          .reverse()
+          .map((turn) => <TurnDebug key={turn.seq} turn={turn} />)
       )}
     </Stack>
   );
@@ -206,7 +230,12 @@ function TurnDebug({ turn }: { turn: TestTurn }) {
   const pick = debug?.route?.pick;
   const facts = [
     ...(debug?.welcome !== undefined
-      ? [{ label: t('chatbotAdmin.console.test.welcome'), value: debug.welcome }]
+      ? [
+          {
+            label: t('chatbotAdmin.console.test.welcome'),
+            value: debug.welcome,
+          },
+        ]
       : []),
     ...(debug?.route
       ? [
@@ -221,11 +250,12 @@ function TurnDebug({ turn }: { turn: TestTurn }) {
           },
           {
             label: t('chatbotAdmin.console.test.candidates'),
-            value: debug.route.candidates.join(', ') || t('chatbotAdmin.console.none'),
+            value:
+              debug.route.candidates.join(', ') ||
+              t('chatbotAdmin.console.none'),
           },
         ]
       : []),
-    // dozens of keys for an opening turn: their count, the list on demand
     ...(debug && debug.texts.length > 0
       ? [
           {
@@ -236,7 +266,9 @@ function TurnDebug({ turn }: { turn: TestTurn }) {
                 iconStyle="chevron"
                 trigger={
                   <Text as="span" level="small">
-                    {t('chatbotAdmin.console.test.textsShow', { count: debug.texts.length })}
+                    {t('chatbotAdmin.console.test.textsShow', {
+                      count: debug.texts.length,
+                    })}
                   </Text>
                 }
               >
@@ -283,14 +315,24 @@ function TurnDebug({ turn }: { turn: TestTurn }) {
         ) : null}
         {turn.kind === 'browser' ? (
           <>
-            <Alert variant="warning" title={t('chatbotAdmin.console.test.browser')} />
+            <Alert
+              variant="warning"
+              title={t('chatbotAdmin.console.test.browser')}
+            />
             <JsonViewer data={turn.args ?? {}} defaultDepth={1} />
           </>
         ) : null}
-        {facts.length > 0 ? <DescriptionList orientation="rows" items={facts} /> : null}
+        {facts.length > 0 ? (
+          <DescriptionList orientation="rows" items={facts} />
+        ) : null}
         {debug?.call ? (
           <>
-            {debug.call.blocked ? <Alert variant="warning" title={t('chatbotAdmin.console.test.blocked')} /> : null}
+            {debug.call.blocked ? (
+              <Alert
+                variant="warning"
+                title={t('chatbotAdmin.console.test.blocked')}
+              />
+            ) : null}
             <Text as="h4" level="small" weight="semibold">
               {t('chatbotAdmin.console.capabilities.detail.input')}
             </Text>
@@ -312,7 +354,9 @@ function TurnDebug({ turn }: { turn: TestTurn }) {
             trigger={
               <Text as="span" level="small">
                 {t('chatbotAdmin.console.test.gates', {
-                  count: debug.capabilities.filter((gate) => gateState(gate) === 'allowed').length,
+                  count: debug.capabilities.filter(
+                    (gate) => gateState(gate) === 'allowed'
+                  ).length,
                   total: debug.capabilities.length,
                 })}
               </Text>
@@ -322,10 +366,22 @@ function TurnDebug({ turn }: { turn: TestTurn }) {
               {debug.capabilities.map((gate) => {
                 const state = gateState(gate);
                 return (
-                  <Stack key={gate.name} direction="row" gap="tight" align="center" wrap="wrap">
+                  <Stack
+                    key={gate.name}
+                    direction="row"
+                    gap="tight"
+                    align="center"
+                    wrap="wrap"
+                  >
                     <Badge
                       as="span"
-                      variant={state === 'allowed' ? 'success' : state === 'off' ? 'muted' : 'destructive'}
+                      variant={
+                        state === 'allowed'
+                          ? 'success'
+                          : state === 'off'
+                            ? 'muted'
+                            : 'destructive'
+                      }
                     >
                       {t(`chatbotAdmin.console.test.gate.${state}`)}
                     </Badge>

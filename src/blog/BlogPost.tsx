@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/blog/BlogPost.tsx
 
 /**
  * @fileoverview Blog Post Component

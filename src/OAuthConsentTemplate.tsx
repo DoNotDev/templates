@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/OAuthConsentTemplate.tsx
 
 /**
  * @fileoverview OAuth consent template
@@ -25,7 +24,7 @@ import {
   Text,
 } from '@donotdev/components';
 import {
-  safeSessionStorage,
+  
   useAppConfig,
   useTranslation,
 } from '@donotdev/core';
@@ -189,7 +188,6 @@ function OAuthConsent({
     if (!id) return setState({ step: 'invalid' });
     let live = true;
     getOAuthConsent(id).then(
-      // null: already allowed, the provider is sending the browser back to the client
       (request) => live && request && setState({ step: 'ask', request }),
       () => live && setState({ step: 'invalid' })
     );
@@ -219,7 +217,6 @@ function OAuthConsent({
   const { request } = state;
   const answer = (approve: boolean) => {
     setState({ step: 'answering', request, approve });
-    // success: the provider redirects; a failure (expired meanwhile) is an invalid request
     (approve ? approveOAuthConsent : denyOAuthConsent)(id).catch(() =>
       setState({ step: 'invalid' })
     );

@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/HomeTemplate.tsx
 
 /**
  * @fileoverview Home Template Component
@@ -167,7 +166,6 @@ export function HomeTemplate({
 
   return (
     <PageContainer>
-      {/* 1. Hero — muted tone, full height for impact */}
       <HeroSection
         tone="muted"
         fullHeight
@@ -176,7 +174,6 @@ export function HomeTemplate({
         subtitle={t('templates.home.hero.subtitle')}
       />
 
-      {/* 2. Features — ghost tone, 3-column responsive grid */}
       <Section
         title={t('templates.home.features.title')}
         tone="ghost"
@@ -193,12 +190,10 @@ export function HomeTemplate({
         ))}
       </Section>
 
-      {/* 3. Roadmap — muted tone, animated timeline */}
       <Section title={t('templates.home.howItWorks.title')} tone="muted">
         <Roadmap steps={resolvedSteps} />
       </Section>
 
-      {/* 4. Showcase — ghost tone, Bento asymmetric grid */}
       <Section title={t('templates.home.showcase.title')} tone="ghost">
         <Bento
           items={bentoItems}
@@ -207,10 +202,8 @@ export function HomeTemplate({
         />
       </Section>
 
-      {/* Consumer-injected sections */}
       {children}
 
-      {/* 5. CTA — accent tone for conversion */}
       <CallToAction
         tone="accent"
         title={t('templates.home.cta.title')}

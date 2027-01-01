@@ -1,5 +1,3 @@
-// packages/templates/src/crud/index.ts
-
 /**
  * @fileoverview CRUD Templates Barrel Exports
  * @description Barrel exports for CRUD templates.

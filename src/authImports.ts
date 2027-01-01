@@ -1,5 +1,3 @@
-// packages/templates/src/authImports.ts
-
 /**
  * @fileoverview Safe import hub for @donotdev/auth in templates
  * @description Single module-level NAMED import (never a namespace: it keeps the whole
@@ -25,8 +23,6 @@ import {
 
 export { isAuthModuleAvailable } from './authAvailable';
 
-// --- Hooks ---
 export { useAuth, useDeleteAccount };
 
-// --- Components ---
 export { MultipleAuthProviders, ConfirmDeleteDialog, ReauthDialog };

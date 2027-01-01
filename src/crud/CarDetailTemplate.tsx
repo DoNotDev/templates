@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/crud/CarDetailTemplate.tsx
 
 /**
  * @fileoverview Car Detail Template
@@ -25,7 +24,7 @@ import {
   ImageGallery,
   Spinner,
 } from '@donotdev/components';
-import { useTranslation } from '@donotdev/core';
+import { numberFormat, useTranslation } from '@donotdev/core';
 import type { Entity } from '@donotdev/core';
 import { PageContainer, Link, useRouteParam } from '@donotdev/ui';
 
@@ -99,27 +98,19 @@ export function CarDetailTemplate({
   contextField = 'carId',
   pageNamespace,
 }: CarDetailTemplateProps): ReactElement | null {
-  // Safe guard: isCrudModuleAvailable is a module-level constant (immutable after load).
-
   if (!isCrudModuleAvailable) return null;
 
-  // ALL HOOKS MUST BE AT THE TOP - no early returns before hooks
   const routeId = useRouteParam('id');
   const id = propId || routeId || '';
 
-  // Translations — entity + crud so formatValue can resolve crud:price.* etc.
   const entityNs = entity.namespace || `entity-${entity.name.toLowerCase()}`;
   const { t: tEntity, i18n } = useTranslation([entityNs, 'crud']);
   const pageNs = pageNamespace || entity.collection;
   const { t: tPage } = useTranslation(pageNs);
-  const { t: tCrud } = useTranslation('crud');
 
-  // Use user's locale for non-currency formatting (mileage, etc.)
   const effectiveLocale =
     locale || i18n?.language?.replace('_', '-') || 'en-US';
 
-  // Vehicle record, read through the CRUD cache: fetched during the server render
-  // (SSR), so the first HTML carries the vehicle. Never get(id) in a useEffect.
   const {
     data: vehicleData,
     loading,
@@ -127,18 +118,15 @@ export function CarDetailTemplate({
     error,
   } = useCrudDoc(entity, id || null);
 
-  // Fetch all vehicles for related items
   const { data: allVehiclesData } = useCrudCardList(entity, {
     staleTime: 1000 * 60 * 30,
   });
 
-  // Favorites
   const { isFavorite, toggleFavorite } = useEntityFavorites({
     collection: entity.collection,
   });
   const saved = isFavorite(id);
 
-  // Price field config for formatValue
   const priceFieldConfig = useMemo(
     () => entity.fields[priceField],
     [entity.fields, priceField]
@@ -147,12 +135,11 @@ export function CarDetailTemplate({
   const formatMileage = useCallback(
     (km: number | null | undefined): string => {
       if (km === null || km === undefined) return '—';
-      return new Intl.NumberFormat(effectiveLocale).format(km) + ' km';
+      return numberFormat(effectiveLocale).format(km) + ' km';
     },
     [effectiveLocale]
   );
 
-  // Description field detection
   const effectiveDescriptionField = useMemo(() => {
     if (descriptionField) return descriptionField;
     const langField = `description_${effectiveLocale}`;
@@ -161,7 +148,6 @@ export function CarDetailTemplate({
     return null;
   }, [descriptionField, effectiveLocale, entity.fields]);
 
-  // Normalized images
   const normalizedImages = useMemo(() => {
     const images = vehicleData?.[imagesField] as
       | ImageData[]
@@ -181,7 +167,6 @@ export function CarDetailTemplate({
     return [{ fullUrl: images as string, thumbUrl: images as string }];
   }, [vehicleData, imagesField]);
 
-  // Vehicle name
   const vehicleName = useMemo(() => {
     if (!vehicleData) return '';
     const make = vehicleData[makeField] || '';
@@ -190,7 +175,6 @@ export function CarDetailTemplate({
     return [make, model, variant].filter(Boolean).join(' ');
   }, [vehicleData, makeField, modelField, variantField]);
 
-  // Key specs with i18n
   const keySpecs = useMemo(() => {
     if (!vehicleData) return [];
     const specs: Array<{ label: string; value: string }> = [];
@@ -248,7 +232,6 @@ export function CarDetailTemplate({
     formatMileage,
   ]);
 
-  // Related vehicles
   const { items: relatedVehicles } = useRelatedItems(
     entity,
     vehicleData,
@@ -257,7 +240,6 @@ export function CarDetailTemplate({
     { limit: 3, tolerance: 0.3 }
   );
 
-  // Context details for inquiry form placeholder
   const inquiryContextDetails = useMemo(() => {
     if (!vehicleData) return vehicleName;
     const parts: string[] = [];
@@ -295,7 +277,6 @@ export function CarDetailTemplate({
   const canNativeShare = typeof navigator !== 'undefined' && !!navigator.share;
   const shareUrl = typeof window !== 'undefined' ? window.location.href : '';
 
-  // Share handler — only used when navigator.share is available
   const handleShare = async () => {
     const url = window.location.href;
     try {
@@ -308,13 +289,11 @@ export function CarDetailTemplate({
     }
   };
 
-  // Get description
   const description =
     effectiveDescriptionField && vehicleData
       ? (vehicleData[effectiveDescriptionField] as string | null | undefined)
       : null;
 
-  // RENDER - conditional content, not early returns
   if (loading) {
     return (
       <PageContainer>
@@ -344,10 +323,8 @@ export function CarDetailTemplate({
 
   return (
     <PageContainer>
-      {/* Hero Section */}
       <Section>
         <Grid cols={[1, 1, 2, 2]} gap="large">
-          {/* Left: Image Gallery */}
           <div>
             {normalizedImages.length > 0 ? (
               <ImageGallery images={normalizedImages} altPrefix={vehicleName} />
@@ -368,7 +345,6 @@ export function CarDetailTemplate({
             )}
           </div>
 
-          {/* Right: Key Info */}
           <Stack direction="column" gap="large">
             <Stack direction="column" gap="tight">
               <Stack direction="row" gap="tight" align="center">
@@ -486,7 +462,6 @@ export function CarDetailTemplate({
         </Grid>
       </Section>
 
-      {/* Description */}
       {description && (
         <Section title={tPage('description', 'Description')}>
           <Card variant="glass">
@@ -497,7 +472,6 @@ export function CarDetailTemplate({
         </Section>
       )}
 
-      {/* Inquiry Form */}
       {customerEntity && inquiryEntity && (
         <Section id="inquiry-form" title={tPage('interested', 'Interested?')}>
           <Card variant="glass" title={tPage('getInTouch', 'Get in touch')}>
@@ -514,7 +488,6 @@ export function CarDetailTemplate({
         </Section>
       )}
 
-      {/* Related Vehicles */}
       {relatedVehicles.length > 0 && (
         <Section title={tPage('similarVehicles', 'Similar Vehicles')}>
           <Grid cols={[1, 2, 3, 3]}>

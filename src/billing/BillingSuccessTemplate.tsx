@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/billing/BillingSuccessTemplate.tsx
 
 /**
  * @fileoverview Showcase billing success page template.
@@ -93,7 +92,6 @@ export function BillingSuccessTemplate({
   return (
     <PageContainer variant="docs">
       <div>
-        {/* Success Header */}
         <div
           className="dndev-text-center"
           style={{ marginBottom: 'var(--gap-lg)' }}
@@ -140,7 +138,6 @@ export function BillingSuccessTemplate({
           </p>
         </div>
 
-        {/* Subscription Status */}
         {subscription && (
           <Card style={{ marginBottom: 'var(--gap-lg)' }}>
             <div>
@@ -211,7 +208,6 @@ export function BillingSuccessTemplate({
           </Card>
         )}
 
-        {/* Next Steps */}
         {nextSteps.length > 0 && (
           <Card style={{ marginBottom: 'var(--gap-lg)' }}>
             <div>
@@ -271,7 +267,6 @@ export function BillingSuccessTemplate({
                                 );
                               }
                             } catch {
-                              // Invalid URL — do not open
                             }
                           }}
                           icon={ExternalLink}
@@ -288,7 +283,6 @@ export function BillingSuccessTemplate({
           </Card>
         )}
 
-        {/* Support Notice */}
         <Card>
           <div
             className="dndev-text-center"
@@ -314,7 +308,6 @@ export function BillingSuccessTemplate({
           </div>
         </Card>
 
-        {/* CTA Button */}
         <div
           className="dndev-text-center"
           style={{ marginTop: 'var(--gap-lg)' }}

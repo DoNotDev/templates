@@ -1,5 +1,3 @@
-// packages/templates/src/chatbot/aiTestImports.ts
-
 /**
  * @fileoverview Safe import hub for @donotdev/ai in the console's test pane
  * @description Named imports only (stand-ins when `@donotdev/ai` is not installed:
@@ -15,7 +13,17 @@
  */
 
 import { ChatbotRuntimeProvider } from '@donotdev/ai';
-import { chatbotRuntimeOf, createCallableTransport, createChatbotStore } from '@donotdev/ai/chatbot';
+import {
+  chatbotRuntimeOf,
+  createCallableTransport,
+  createChatbotStore,
+} from '@donotdev/ai/chatbot';
 import { InlineChatPanel } from '@donotdev/ai/chatbot/react';
 
-export { ChatbotRuntimeProvider, chatbotRuntimeOf, createCallableTransport, createChatbotStore, InlineChatPanel };
+export {
+  ChatbotRuntimeProvider,
+  chatbotRuntimeOf,
+  createCallableTransport,
+  createChatbotStore,
+  InlineChatPanel,
+};

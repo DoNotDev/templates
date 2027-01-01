@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/crud/InquiryFormTemplate.tsx
 
 /**
  * @fileoverview Showcase inquiry form CRUD template.
@@ -111,8 +110,6 @@ export function InquiryFormTemplate<
   onSuccess,
   onError,
 }: InquiryFormTemplateProps<CE, IE>): ReactElement | null {
-  // Safe guard: isCrudModuleAvailable is a module-level constant (immutable after load).
-
   if (!isCrudModuleAvailable) return null;
 
   const { add: addCustomer } = useCrud(customerEntity);
@@ -128,7 +125,6 @@ export function InquiryFormTemplate<
     `entity-${inquiryEntity.name.toLowerCase()}`
   );
 
-  // Build default message with car details
   const defaultMessage = contextDetails
     ? inquiryT(
         'message.placeholder.withDetails',
@@ -153,11 +149,9 @@ export function InquiryFormTemplate<
   const inquiryForm = useEntityForm(inquiryEntity, {
     operation: 'create',
     defaultValues: inquiryDefaultValues,
-    // The form shows its own success state in place.
     successPath: null,
   });
 
-  // Use messagePlaceholder prop if provided, otherwise use entity's placeholder
   const messageFieldConfig = inquiryEntity.fields[messageField as string];
   const effectivePlaceholder =
     messagePlaceholder || messageFieldConfig?.options?.placeholder;
@@ -171,7 +165,6 @@ export function InquiryFormTemplate<
   const customerForm = useEntityForm(customerEntity, {
     operation: 'create',
     defaultValues: customerDefaultValues,
-    // The form shows its own success state in place.
     successPath: null,
   });
 
@@ -180,7 +173,6 @@ export function InquiryFormTemplate<
   >('idle');
   const [errorMessage, setErrorMessage] = useState('');
 
-  // Each form's handleSubmit output: the fields it writes on create (no id)
   const handleSubmit = async (
     customerData: FormValues<CE, 'create'>,
     inquiryData: FormValues<IE, 'create'>
@@ -199,9 +191,6 @@ export function InquiryFormTemplate<
         defaultMessage ||
         inquiryT('message.default', 'General inquiry');
 
-      // The customer first (the server assigns its id), then the inquiry linked to it.
-      // A prospect: a draft like the inquiry. `status` is editable by admins only,
-      // so the guest form does not write it.
       const customerId =
         createdCustomerId.current ??
         (await addCustomer({ ...customerData, status: 'draft' } as Parameters<typeof addCustomer>[0]));
@@ -258,8 +247,6 @@ export function InquiryFormTemplate<
     <form
       onSubmit={async (e: FormEvent) => {
         e.preventDefault();
-        // Validate both forms first so every error shows at once, then submit
-        // through each form's handleSubmit (validated, cleaned values).
         const [customerValid, inquiryValid] = await Promise.all([
           customerForm.trigger(),
           inquiryForm.trigger(),
@@ -277,7 +264,6 @@ export function InquiryFormTemplate<
           <Alert variant="error" description={errorMessage} />
         )}
 
-        {/* Customer fields - render in pairs for name fields */}
         {(() => {
           const firstNameConfig = customerEntity.fields.firstName;
           const lastNameConfig = customerEntity.fields.lastName;
@@ -325,7 +311,6 @@ export function InquiryFormTemplate<
               </>
             );
           }
-          // Fallback: render all fields individually if firstName/lastName not both present
           return customerFields.map((fieldName) => {
             const config = customerEntity.fields[fieldName as string];
             if (!config) return null;
@@ -341,7 +326,6 @@ export function InquiryFormTemplate<
           });
         })()}
 
-        {/* Message field */}
         {messageFieldConfig && (
           <FormFieldRenderer
             name={messageField as string}
@@ -359,7 +343,6 @@ export function InquiryFormTemplate<
           />
         )}
 
-        {/* GDPR Consent field - from customerEntity */}
         {customerEntity.fields[consentField as string] && (
           <FormFieldRenderer
             name={consentField as string}

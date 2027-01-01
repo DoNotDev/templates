@@ -1,4 +1,3 @@
-// packages/templates/src/blog/blog-loader.ts
 /// <reference path="./virtual.d.ts" />
 import blogContent from '@donotdev/blog-content';
 import { parseBlogFrontmatter } from '@donotdev/core';
@@ -168,7 +167,6 @@ function parseFilePath(path: string): { slug: string; lang: string } | null {
   const lang = filename.slice(lastUnderscore + 1);
   const slug = filename.slice(0, lastUnderscore);
 
-  // Only treat as language code if 2-5 chars AND matches locale pattern (e.g., "en", "fr", "pt", "zhCN")
   if (lang.length < 2 || lang.length > 5 || !/^[a-zA-Z]{2,5}$/.test(lang)) {
     return { slug: filename, lang: 'en' };
   }
@@ -223,7 +221,6 @@ export function createBlogLoader(
   globResult: Record<string, string>,
   currentLang: string
 ): BlogLoader {
-  // Group files by slug → { lang: rawContent }
   const bySlug = new Map<string, Map<string, string>>();
 
   for (const [path, raw] of Object.entries(globResult)) {
@@ -236,7 +233,6 @@ export function createBlogLoader(
     bySlug.get(parsed.slug)!.set(parsed.lang, raw);
   }
 
-  // Resolve posts for current language with en fallback
   const resolvedPosts: BlogPost[] = [];
 
   for (const [slug, langMap] of bySlug) {
@@ -253,7 +249,6 @@ export function createBlogLoader(
     });
   }
 
-  // Sort by date descending
   resolvedPosts.sort((a, b) => {
     if (!a.meta.date && !b.meta.date) return 0;
     if (!a.meta.date) return 1;
@@ -261,7 +256,6 @@ export function createBlogLoader(
     return b.meta.date.localeCompare(a.meta.date);
   });
 
-  // Collect unique tags
   const tagSet = new Set<string>();
   for (const post of resolvedPosts) {
     for (const tag of post.tags) tagSet.add(tag);

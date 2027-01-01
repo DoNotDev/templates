@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/index.ts
 
 /**
  * @fileoverview Templates package exports

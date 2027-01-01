@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/legal/LegalNoticeTemplate.tsx
 
 /**
  * @fileoverview Legal Notice Template Component
@@ -141,7 +140,6 @@ export const LegalNoticeTemplate: ComponentType<LegalNoticeConfig> = ({
           </Text>
         </Stack>
 
-        {/* Publisher Information */}
         <Block title={t('publisher.title')}>
           <Field label={t('publisher.name')}>{publisherName}</Field>
           <Field label={t('publisher.type')}>
@@ -155,7 +153,6 @@ export const LegalNoticeTemplate: ComponentType<LegalNoticeConfig> = ({
           )}
         </Block>
 
-        {/* Registration Details */}
         {(registrationNumber || vatNumber) && (
           <Block title={t('registration.title')}>
             {registrationNumber && (
@@ -169,12 +166,10 @@ export const LegalNoticeTemplate: ComponentType<LegalNoticeConfig> = ({
           </Block>
         )}
 
-        {/* Registered Office */}
         <Block title={t('office.title')}>
           <Field label={t('office.address')}>{registeredOffice}</Field>
         </Block>
 
-        {/* Contact Information */}
         <Block title={t('contact.title')}>
           <Field label={t('contact.email')}>
             <Link path={`mailto:${email}`}>{email}</Link>
@@ -186,7 +181,6 @@ export const LegalNoticeTemplate: ComponentType<LegalNoticeConfig> = ({
           )}
         </Block>
 
-        {/* Publication Director */}
         <Block title={t('director.title')}>
           <Field label={t('director.name')}>{directorName}</Field>
           {directorRole && (
@@ -194,7 +188,6 @@ export const LegalNoticeTemplate: ComponentType<LegalNoticeConfig> = ({
           )}
         </Block>
 
-        {/* Hosting Provider */}
         <Block title={t('hosting.title')}>
           <Field label={t('hosting.provider')}>{hostingProvider}</Field>
           {hostingAddress && (
@@ -205,7 +198,6 @@ export const LegalNoticeTemplate: ComponentType<LegalNoticeConfig> = ({
           )}
         </Block>
 
-        {/* Intellectual Property (Optional) */}
         {sections.intellectualProperty && (
           <Block title={t('intellectualProperty.title')}>
             <Text as="p">
@@ -215,7 +207,6 @@ export const LegalNoticeTemplate: ComponentType<LegalNoticeConfig> = ({
           </Block>
         )}
 
-        {/* Personal Data (Optional) */}
         {sections.personalData && (
           <Block title={t('personalData.title')}>
             <Text as="p">
@@ -225,7 +216,6 @@ export const LegalNoticeTemplate: ComponentType<LegalNoticeConfig> = ({
           </Block>
         )}
 
-        {/* Cookies (Optional) */}
         {sections.cookies && (
           <Block title={t('cookies.title')}>
             <Text as="p">

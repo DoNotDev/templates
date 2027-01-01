@@ -1,5 +1,3 @@
-// packages/templates/src/chatbot/aiImports.ts
-
 /**
  * @fileoverview Safe import hub for @donotdev/ai in the chatbot templates
  * @description Single NAMED import of `@donotdev/ai` (never a namespace: the bundler keeps only

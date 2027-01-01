@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/ConnectedAgents.tsx
 
 /**
  * @fileoverview Connected agents: the AI agents a user allowed, and disconnecting one

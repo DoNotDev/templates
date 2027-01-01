@@ -1,5 +1,4 @@
 'use client';
-// packages/templates/src/legal/PrivacyPolicyTemplate.tsx
 
 /**
  * @fileoverview Privacy Policy Template Component
@@ -106,7 +105,6 @@ function Labeled({ label, children }: { label: string; children: ReactNode }) {
  */
 export const PrivacyPolicyTemplate: ComponentType<PrivacyPolicyConfig> = ({
   companyName,
-  websiteUrl,
   privacyEmail,
   companyAddress,
   dpoEmail,
@@ -123,8 +121,6 @@ export const PrivacyPolicyTemplate: ComponentType<PrivacyPolicyConfig> = ({
 }) => {
   const { t, i18n } = useTranslation('privacy');
   const formattedDate = formatDate(lastUpdated, i18n?.language || 'en');
-  // Only strictly necessary cookies: the section says so and lists what is set
-  // (no consent banner is shown in that case).
   const necessaryCookiesOnly = !isCookieNoticeRequired(
     useAppConfig().features?.requiredCookies
   );
@@ -145,7 +141,6 @@ export const PrivacyPolicyTemplate: ComponentType<PrivacyPolicyConfig> = ({
           </Text>
         </Stack>
 
-        {/* Introduction */}
         <Block title={t('sections.introduction.title')}>
           <Text as="p">
             {t('sections.introduction.welcome')} {companyName} ("
@@ -157,7 +152,6 @@ export const PrivacyPolicyTemplate: ComponentType<PrivacyPolicyConfig> = ({
           </Text>
         </Block>
 
-        {/* Information We Collect */}
         <Block title={t('sections.collection.title')}>
           <Sub title={t('sections.collection.provided.title')}>
             <List
@@ -208,7 +202,6 @@ export const PrivacyPolicyTemplate: ComponentType<PrivacyPolicyConfig> = ({
           </Sub>
         </Block>
 
-        {/* How We Use Your Information */}
         <Block title={t('sections.usage.title')}>
           <Text as="p">{t('sections.usage.intro')}</Text>
           <List
@@ -225,7 +218,6 @@ export const PrivacyPolicyTemplate: ComponentType<PrivacyPolicyConfig> = ({
           />
         </Block>
 
-        {/* Information Sharing */}
         <Block title={t('sections.sharing.title')}>
           <Text as="p">{t('sections.sharing.intro')}</Text>
           <Sub title={t('sections.sharing.providers.title')}>
@@ -247,7 +239,6 @@ export const PrivacyPolicyTemplate: ComponentType<PrivacyPolicyConfig> = ({
           </Sub>
         </Block>
 
-        {/* Data Security */}
         <Block title={t('sections.security.title')}>
           <Text as="p">{t('sections.security.intro')}</Text>
           <List
@@ -261,7 +252,6 @@ export const PrivacyPolicyTemplate: ComponentType<PrivacyPolicyConfig> = ({
           />
         </Block>
 
-        {/* Data Retention */}
         <Block title={t('sections.retention.title')}>
           <Text as="p">{t('sections.retention.intro')}</Text>
           <List
@@ -286,7 +276,6 @@ export const PrivacyPolicyTemplate: ComponentType<PrivacyPolicyConfig> = ({
           />
         </Block>
 
-        {/* Your Rights */}
         <Block title={t('sections.rights.title')}>
           <Text as="p">{t('sections.rights.intro')}</Text>
           <Sub title={t('sections.rights.access.title')}>
@@ -306,7 +295,6 @@ export const PrivacyPolicyTemplate: ComponentType<PrivacyPolicyConfig> = ({
           </Sub>
         </Block>
 
-        {/* Cookies and Tracking */}
         <Block title={t('sections.cookies.title')}>
           <Text as="p">
             {necessaryCookiesOnly
@@ -349,26 +337,22 @@ export const PrivacyPolicyTemplate: ComponentType<PrivacyPolicyConfig> = ({
           </Sub>
         </Block>
 
-        {/* International Transfers */}
         {sections.international && (
           <Block title={t('sections.international.title')}>
             <Text as="p">{t('sections.international.desc')}</Text>
           </Block>
         )}
 
-        {/* Children's Privacy */}
         {sections.children && (
           <Block title={t('sections.children.title')}>
             <Text as="p">{t('sections.children.desc')}</Text>
           </Block>
         )}
 
-        {/* Changes to Privacy Policy */}
         <Block title={t('sections.changes.title')}>
           <Text as="p">{t('sections.changes.desc')}</Text>
         </Block>
 
-        {/* Contact Information */}
         <Block title={t('sections.contact.title')}>
           <Text as="p">{t('sections.contact.intro')}</Text>
           <Card>
@@ -406,7 +390,6 @@ export const PrivacyPolicyTemplate: ComponentType<PrivacyPolicyConfig> = ({
           </Card>
         </Block>
 
-        {/* Legal Basis for EU Users */}
         {sections.eu && (
           <Block title={t('sections.eu.title')}>
             <Text as="p">{t('sections.eu.intro')}</Text>
@@ -427,7 +410,6 @@ export const PrivacyPolicyTemplate: ComponentType<PrivacyPolicyConfig> = ({
           </Block>
         )}
 
-        {/* California Privacy Rights */}
         {sections.california && (
           <Block title={t('sections.california.title')}>
             <Text as="p">{t('sections.california.desc')}</Text>
